@@ -121,7 +121,7 @@ function loadDb() {
         handle: "@orbital_scout", name: "Orbital Scout",
         bio: "🌍 Live-Momente in 16:9 & 9:16 direkt aus dem Orbit · 24h Ephemeral",
         link: "https://globogram.live/@orbital_scout", avatar: "🛰️", avatarImage: null,
-        followers: 1248, following: 184, xp: 20
+        followers: 1248, following: 184, followers: 0
       }
     },
     videos: []
@@ -158,7 +158,7 @@ app.post("/api/auth/register", async (req, res) => {
   };
   db.pendingCodes[cleanContact] = { code, expiresAt: Date.now() + 10 * 60000 };
   if (!db.profiles[handle]) {
-    db.profiles[handle] = { handle, name, bio: "🌍 Neu bei GLØBØGRAM", link: "https://globogram.live", avatar: "🛰️", avatarImage: null, followers: 0, following: 0, xp: 25 };
+    db.profiles[handle] = { handle, name, bio: "🌍 Neu bei GLØBØGRAM", link: "https://globogram-live.onrender.com/" + handle, avatar: "🛰️", avatarImage: null, followers: 0, following: 0 };
   }
   saveDb(db);
 
@@ -265,22 +265,45 @@ app.get("/api/pulse/top-views", (req, res) => {
   res.json({ videos: ranked });
 });
 
+function getFollowerTierServer(followers) {
+  if (followers >= 5000) return { level: 4, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
+  if (followers >= 1000) return { level: 3, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
+  if (followers >= 500) return { level: 2, dailyLimit: 10, canPhoto: true, liveMinutes: 0, canDownload: false, verified: false };
+  return { level: 1, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
+}
+
 app.post("/api/videos", upload.single("video"), (req, res) => {
-  const { handle = "@orbital_scout", ratio = "16:9", text = "", lat, lng, city = "Mein Standort", country = "Live" } = req.body;
+  const { handle = "@orbital_scout", ratio = "16:9", category = "Allgemein", mediaType = "video", meetingTitle = "", text = "", lat, lng, city = "Mein Standort", country = "Live" } = req.body;
   if (!["16:9", "9:16"].includes(ratio)) return res.status(400).json({ error: "Nur 16:9 oder 9:16 erlaubt" });
   const numLat = parseFloat(lat), numLng = parseFloat(lng);
   if (Number.isNaN(numLat) || Number.isNaN(numLng)) return res.status(400).json({ error: "Gültiger Standort erforderlich" });
 
+  const db = loadDb();
+  const prof = db.profiles[handle] || { followers: 0 };
+  const tier = getFollowerTierServer(prof.followers || 0);
+  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
+  const todayCount = db.videos.filter(v => v.handle === handle && v.createdAt >= todayStart.getTime()).length;
+  if (todayCount >= tier.dailyLimit) {
+    return res.status(429).json({ error: `Tageslimit erreicht (${tier.dailyLimit}/Tag für deine Follower-Stufe)` });
+  }
+  if (mediaType === "photo" && !tier.canPhoto) {
+    return res.status(403).json({ error: "Fotos teilen erst ab 500 Follower freigeschaltet" });
+  }
+  if (mediaType === "live" && tier.liveMinutes === 0) {
+    return res.status(403).json({ error: "Live-Videos mit Meeting erst ab 1.000 Follower freigeschaltet" });
+  }
+
   const jitter = applyPrivacyJitter(numLat, numLng);
   const now = Date.now();
   const newVideo = {
-    id: `vid-${uuidv4()}`, city, country, handle, ratio, lat: jitter.lat, lng: jitter.lng, offsetM: jitter.offsetM,
-    text: String(text).slice(0, 160), views: 1, likes: 0, comments: [], createdAt: now, expiresAt: now + DAY_MS,
+    id: `vid-${uuidv4()}`, city, country, handle, ratio, category: String(category).slice(0, 24),
+    mediaType, meetingTitle: String(meetingTitle).slice(0, 60),
+    lat: jitter.lat, lng: jitter.lng, offsetM: jitter.offsetM,
+    text: String(text).slice(0, 160), views: 1, likes: 0, likedBy: [], comments: [], createdAt: now, expiresAt: now + DAY_MS,
     isPublic: true, videoUrl: req.file ? `/uploads/${req.file.filename}` : null
   };
-  const db = loadDb();
   db.videos.unshift(newVideo);
-  if (db.profiles[handle]) db.profiles[handle].xp += 35;
+  
   saveDb(db);
   res.status(201).json({ video: newVideo });
 });
@@ -296,7 +319,20 @@ app.post("/api/videos/:id/like", (req, res) => {
   const db = loadDb();
   const v = db.videos.find(x => x.id === req.params.id);
   if (!v) return res.status(404).json({ error: "Nicht gefunden" });
-  v.likes = (v.likes || 0) + 1; saveDb(db); res.json({ likes: v.likes });
+  const actor = String((req.body && req.body.user) || req.ip || "guest").trim();
+  v.likedBy = Array.isArray(v.likedBy) ? v.likedBy : [];
+  const idx = v.likedBy.indexOf(actor);
+  let liked = false;
+  if (idx === -1) {
+    v.likedBy.push(actor);
+    liked = true;
+  } else {
+    v.likedBy.splice(idx, 1);
+    liked = false;
+  }
+  v.likes = v.likedBy.length;
+  saveDb(db);
+  res.json({ likes: v.likes, liked });
 });
 
 app.post("/api/videos/:id/comments", (req, res) => {
@@ -337,7 +373,7 @@ app.get("/api/profile/:handle", (req, res) => {
 
 app.put("/api/profile/:handle", (req, res) => {
   const db = loadDb();
-  const prof = db.profiles[req.params.handle] || { handle: req.params.handle, followers: 0, following: 0, xp: 0 };
+  const prof = db.profiles[req.params.handle] || { handle: req.params.handle, followers: 0, following: 0 };
   const { name, bio, link, avatar, avatarImage } = req.body;
   if (typeof name === "string") prof.name = name.slice(0, 40);
   if (typeof bio === "string") prof.bio = bio.slice(0, 160);

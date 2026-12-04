@@ -1745,7 +1745,7 @@
   <div class="modal-backdrop" id="modal-profile">
     <div class="modal-card">
       <div class="modal-head">
-        <div class="modal-title"><span id="prof-top-handle">@orbital_scout</span><span class="verified-badge" title="Verifiziert">✓</span></div>
+        <div class="modal-title"><span id="prof-top-handle">@orbital_scout</span><span class="verified-badge" id="prof-verified-badge" title="Verifiziert (ab 5.000 Follower)" style="display:none;">✓</span></div>
         <div style="display:flex;gap:6px;">
           <button class="modal-close" id="btn-prof-menu" type="button" title="Profil-Menü">☰</button>
           <button class="modal-close" data-close="modal-profile" type="button">✕</button>
@@ -1852,6 +1852,7 @@
         <div class="xp-bar-fill" id="rank-xp-fill" style="width:0%;"></div>
       </div>
 
+      <div id="prof-tier-perks" style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.45;"></div>
       <div class="ig-prof-tabs">
         <button class="ig-prof-tab active" data-ptab="all" type="button">▦ Alle</button>
         <button class="ig-prof-tab" data-ptab="active" type="button">🟢 24h Aktiv</button>
@@ -1881,7 +1882,10 @@
         <label class="form-label" for="share-note-input">Eigene Story-Notiz</label>
         <input class="form-input" id="share-note-input" type="text" maxlength="56" placeholder="z. B. Live-Highlight aus dem Orbit!" />
       </div>
-      <button class="btn-primary-full" id="btn-native-share" type="button" style="background:var(--ig-grad);">🚀 Direkt teilen (Story / Social)</button>
+      <div class="share-btn-row" style="margin-top:0;margin-bottom:8px;">
+        <button class="btn-primary-full" id="btn-share-ig" type="button" style="margin-top:0;background:var(--ig-grad);">📸 Auf Instagram teilen</button>
+        <button class="btn-primary-full" id="btn-share-x" type="button" style="margin-top:0;background:#000000;border:1px solid var(--border);">𝕏 Auf X teilen</button>
+      </div>
       <div class="share-btn-row">
         <button class="btn-secondary-full" id="btn-download-card" type="button">⬇ PNG (1080×1920)</button>
         <button class="btn-secondary-full" id="btn-copy-caption" type="button">📋 Caption kopieren</button>
@@ -1920,6 +1924,21 @@
           <button class="pin-prev-step" id="btn-refresh-gps" type="button">📍</button>
         </div>
 
+        <div style="display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;">
+          <select class="form-select" id="post-category-select" style="width:auto;min-width:130px;padding:6px 10px;font-size:11.5px;font-weight:800;background:rgba(15,23,42,0.85);color:#ffffff;">
+            <option value="Nachrichten">📰 Nachrichten</option>
+            <option value="Sport">⚽ Sport</option>
+            <option value="Event">🎉 Event</option>
+            <option value="Musik">🎵 Musik</option>
+            <option value="Reise">🌍 Reise</option>
+            <option value="Food">🍔 Food</option>
+            <option value="Allgemein">⚡ Allgemein</option>
+          </select>
+          <button class="ratio-btn active" id="mode-btn-video" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">🎥 Video</button>
+          <button class="ratio-btn" id="mode-btn-photo" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📷 Foto (500+)</button>
+          <button class="ratio-btn" id="mode-btn-live" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📡 Live (1k+)</button>
+        </div>
+        <input class="form-input" id="post-meeting-input" type="text" maxlength="60" placeholder="Meeting-Thema / Raum-Angabe…" style="display:none;background:rgba(15,23,42,0.78);color:#ffffff;" />
         <input class="form-input" id="post-text-input" type="text" maxlength="160" placeholder="Kurze Live-Beschreibung (keine Galerie-Uploads)…" style="background:rgba(15,23,42,0.78);color:#ffffff;" />
 
         <div class="shutter-row">
@@ -1958,6 +1977,7 @@
         <button class="hud-chip-btn" id="btn-live-like" type="button" style="flex:1;justify-content:center;">❤️ Like</button>
         <button class="hud-chip-btn primary" id="btn-live-save" type="button" style="flex:1;justify-content:center;">🔖 Merken</button>
         <button class="hud-chip-btn ig-btn" id="btn-live-to-share" type="button" style="flex:1;justify-content:center;">📸 Teilen</button>
+        <button class="hud-chip-btn" id="btn-live-download" type="button" title="Video herunterladen (ab 5.000 Follower)">⬇</button>
         <button class="hud-chip-btn" id="btn-live-delete" type="button" style="display:none;color:#f43f5e;border-color:rgba(244,63,94,0.4);">🗑️</button>
       </div>
     </div>
@@ -2146,11 +2166,11 @@
         return Number.isNaN(n) ? 120 : n;
       }
 
-      const RANKS = [
-        { level: 1, name: "Scout", minXp: 0, badge: "LVL 1 · SCOUT" },
-        { level: 2, name: "Orbital Tracker", minXp: 100, badge: "LVL 2 · TRACKER" },
-        { level: 3, name: "Sat-Commander", minXp: 250, badge: "LVL 3 · COMMANDER" },
-        { level: 4, name: "Global Pulse", minXp: 500, badge: "LVL 4 · PULSE" }
+      const FOLLOWER_TIERS = [
+        { level: 1, name: "Starter", minFollowers: 0, dailyLimit: 3, canPhoto: false, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 1 · 3/TAG", perks: "3 Videos/Tag (15 Sek.)" },
+        { level: 2, name: "Creator", minFollowers: 500, dailyLimit: 10, canPhoto: true, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 2 · 10/TAG", perks: "10 Videos & Fotos/Tag" },
+        { level: 3, name: "Live-Host", minFollowers: 1000, dailyLimit: 20, canPhoto: true, liveMin: 30, canDownload: false, verified: false, badge: "STUFE 3 · LIVE 30M", perks: "20/Tag + Live-Meeting (30 Min.)" },
+        { level: 4, name: "Verified Pro", minFollowers: 5000, dailyLimit: 50, canPhoto: true, liveMin: 60, canDownload: true, verified: true, badge: "✓ PRO · 50/TAG", perks: "Blauer Haken + 50/Tag + Live 1h + Download" }
       ];
 
       const state = {
@@ -2168,6 +2188,8 @@
         worldTopo: null,
         lastUserInteraction: 0,
         recordRatio: "16:9",
+        recordCategory: "Nachrichten",
+        recordMode: "video",
         recordAudio: false,
         facingMode: "environment",
         activeArchiveId: null,
@@ -2305,6 +2327,13 @@
         TRENDS.length = 0;
         state.creators = [];
         state.notifications = [];
+        if (state.profile.followers === 1248) state.profile.followers = 0;
+        if (state.profile.following === 184) state.profile.following = 0;
+        if (state.profile.link && state.profile.link.includes("@orbital_scout")) {
+          state.profile.link = window.location.origin + "/" + (state.profile.handle || "@user");
+        }
+        const hlRow = document.querySelector(".prof-highlights");
+        if (hlRow) hlRow.style.display = "none";
         pinEls.forEach(el => el.remove()); pinEls.clear();
         previewEls.forEach(el => el.remove()); previewEls.clear();
         clusterEls.forEach(el => el.remove()); clusterEls.clear();
@@ -2429,20 +2458,15 @@
       }
       setInterval(pruneExpiredPosts, 10000);
 
-      function addXp(amount, reason) {
-        const prevRank = getRank(state.xp);
-        state.xp += amount;
-        saveAppState();
-        const nextRank = getRank(state.xp);
-        renderProfileArchive();
-        if (nextRank.level > prevRank.level) showToast(`🎉 Aufstieg: ${nextRank.name}! (+${amount} XP)`);
-        else if (reason) showToast(`${reason} (+${amount} XP)`);
+      function getFollowerTier(followers = state.profile.followers || 0) {
+        let current = FOLLOWER_TIERS[0];
+        for (const t of FOLLOWER_TIERS) if (followers >= t.minFollowers) current = t;
+        return current;
       }
 
-      function getRank(xp) {
-        let current = RANKS[0];
-        for (const r of RANKS) if (xp >= r.minXp) current = r;
-        return current;
+      function getTodayPostCount() {
+        const start = new Date(); start.setHours(0, 0, 0, 0);
+        return state.userArchive.filter(i => i.createdAt >= start.getTime()).length;
       }
 
       function renderProfileArchive() {
@@ -2473,18 +2497,29 @@
         linkEl.textContent = "🔗 " + state.profile.link.replace(/^https?:\/\//, "");
         document.getElementById("prof-stat-posts").textContent = String(state.userArchive.length);
 
-        const current = getRank(state.xp);
-        const nextIdx = RANKS.findIndex(r => r.level === current.level) + 1;
-        const next = RANKS[nextIdx] || null;
-        document.getElementById("rank-current-name").textContent = `LVL ${current.level} · ${current.name}`;
+        const followers = state.profile.followers || 0;
+        const current = getFollowerTier(followers);
+        const nextIdx = FOLLOWER_TIERS.findIndex(r => r.level === current.level) + 1;
+        const next = FOLLOWER_TIERS[nextIdx] || null;
+        const vBadge = document.getElementById("prof-verified-badge");
+        if (vBadge) vBadge.style.display = current.verified ? "inline-flex" : "none";
+
+        document.getElementById("rank-current-name").textContent = `Stufe ${current.level} · ${current.name} (${getTodayPostCount()}/${current.dailyLimit} heute)`;
         if (next) {
-          const span = next.minXp - current.minXp;
-          const pct = Math.min(100, Math.round(((state.xp - current.minXp) / span) * 100));
-          document.getElementById("rank-xp-label").textContent = `${state.xp} / ${next.minXp} XP`;
+          const span = next.minFollowers - current.minFollowers;
+          const pct = Math.min(100, Math.round(((followers - current.minFollowers) / span) * 100));
+          document.getElementById("rank-xp-label").textContent = `${followers.toLocaleString("de-DE")} / ${next.minFollowers.toLocaleString("de-DE")} Follower`;
           document.getElementById("rank-xp-fill").style.width = `${pct}%`;
         } else {
-          document.getElementById("rank-xp-label").textContent = `${state.xp} XP · MAX`;
+          document.getElementById("rank-xp-label").textContent = `${followers.toLocaleString("de-DE")} Follower · PRO`;
           document.getElementById("rank-xp-fill").style.width = "100%";
+        }
+        const perksEl = document.getElementById("prof-tier-perks");
+        if (perksEl) {
+          perksEl.innerHTML = FOLLOWER_TIERS.map(t => {
+            const ok = followers >= t.minFollowers;
+            return `<div style="color:${ok ? "var(--live-green)" : "var(--text-muted)"};">${ok ? "✓" : "🔒"} <strong>${t.minFollowers.toLocaleString("de-DE")}+ Follower:</strong> ${t.perks}</div>`;
+          }).join("");
         }
 
         const list = document.getElementById("profile-archive-list");
@@ -2697,7 +2732,7 @@
         if (zoomIn && state.targetZoom < 58) setZoom(62);
         updateSatHud();
         renderStories();
-        if (awardXp) addXp(10, `Sat-Lock: ${city.name}`);
+        if (awardXp) showToast(`Sat-Lock: ${city.name}`);
       }
 
       stageEl.addEventListener("pointerdown", e => {
@@ -3228,7 +3263,7 @@
         ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
         ctx.beginPath(); ctx.roundRect(80, 1740, 920, 96, 48); ctx.fill();
         ctx.fillStyle = "rgba(248, 250, 252, 0.9)"; ctx.font = "700 32px monospace";
-        ctx.fillText(`${getRank(state.xp).badge}  ·  ${new Date().toLocaleDateString("de-DE")}`, 128, 1798);
+        ctx.fillText(`${getFollowerTier().badge}  ·  ${new Date().toLocaleDateString("de-DE")}`, 128, 1798);
 
         const dataUrl = c.toDataURL("image/png");
         document.getElementById("share-preview-img").src = dataUrl;
@@ -3244,7 +3279,7 @@
       document.getElementById("share-note-input").addEventListener("input", renderShareCard);
       document.getElementById("btn-download-card").addEventListener("click", () => {
         const a = document.createElement("a"); a.href = renderShareCard(); a.download = `globogram-${state.lockedCityId}.png`; a.click();
-        addXp(20, "HD Story-Card gespeichert");
+        showToast("HD Story-Card gespeichert");
       });
       document.getElementById("btn-copy-caption").addEventListener("click", () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
@@ -3254,14 +3289,41 @@
           navigator.clipboard.writeText(caption).then(() => showToast("📋 Caption kopiert!")).catch(() => {});
         }
       });
-      document.getElementById("btn-native-share").addEventListener("click", async () => {
+      document.getElementById("btn-share-x").addEventListener("click", () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
-        if (!city) return;
-        if (navigator.share) {
-          try { await navigator.share({ title: `GLØBØGRAM · ${city.name}`, text: `🌍 24h Live-Video aus ${city.name}` }); addXp(20, "Highlight geteilt"); return; } catch (e) {}
-        }
-        const a = document.createElement("a"); a.href = renderShareCard(); a.download = `globogram-${state.lockedCityId}.png`; a.click();
-        addXp(20, "Story-Card für Social Media bereit");
+        const post = city && city.posts[state.postIndexByCity[city.id] || 0];
+        const note = document.getElementById("share-note-input").value.trim() || (post ? post.text : "Live auf GLØBØGRAM");
+        const place = city ? `${city.name}, ${city.country}` : "Live-Globus";
+        const tweetText = `🌍 GLØBØGRAM 24H LIVE · ${place}: ${note} #GLOBOGRAM`;
+        const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(window.location.origin)}`;
+        window.open(intentUrl, "_blank", "noopener,noreferrer");
+        showToast("Auf X geteilt");
+      });
+
+      document.getElementById("btn-share-ig").addEventListener("click", async () => {
+        const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        const dataUrl = renderShareCard();
+        try {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], `globogram-${city ? city.id : "live"}.png`, { type: "image/png" });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: "GLØBØGRAM Story-Card",
+              text: `🌍 ${city ? city.name : "Live"} auf GLØBØGRAM`
+            });
+            showToast("Story-Card für Instagram geteilt");
+            return;
+          }
+        } catch (e) {}
+        const a = document.createElement("a");
+        a.href = dataUrl;
+        a.download = `globogram-${city ? city.id : "live"}.png`;
+        a.click();
+        showToast("📸 PNG gespeichert — jetzt in Instagram Story posten!");
+        window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+        showToast("Instagram Story-Card bereit");
       });
 
       // Live Modal
@@ -3285,6 +3347,11 @@
         const creator = state.creators.find(c => c.handle === post.handle);
         const followBtn = document.getElementById("btn-live-follow");
         followBtn.textContent = creator && creator.followed ? "✓ Gefolgt" : "+ Folgen";
+        const likeBtn = document.getElementById("btn-live-like");
+        const lCount = post.likes || 0;
+        likeBtn.textContent = post.liked ? `❤️ Geliked (${lCount})` : `🤍 Like (${lCount})`;
+        likeBtn.style.borderColor = post.liked ? "#f43f5e" : "";
+        likeBtn.style.color = post.liked ? "#f43f5e" : "";
         if (post.videoUrl) {
           cvs.style.display = "none";
           vid.src = post.videoUrl;
@@ -3308,8 +3375,56 @@
         closeModal("modal-live"); renderShareCard(); openModal("modal-share");
       });
 
+      function setRecordMode(mode) {
+        const tier = getFollowerTier();
+        if (mode === "photo" && !tier.canPhoto) {
+          showToast("🔒 Fotos teilen wird ab 500 Followern freigeschaltet");
+          return;
+        }
+        if (mode === "live" && tier.liveMin === 0) {
+          showToast("🔒 Live-Videos mit Meeting ab 1.000 Followern");
+          return;
+        }
+        state.recordMode = mode;
+        document.getElementById("mode-btn-video").classList.toggle("active", mode === "video");
+        document.getElementById("mode-btn-photo").classList.toggle("active", mode === "photo");
+        document.getElementById("mode-btn-live").classList.toggle("active", mode === "live");
+        document.getElementById("post-meeting-input").style.display = mode === "live" ? "block" : "none";
+        if (mode === "photo") btnRecToggle.textContent = "📷 FOTO";
+        else if (mode === "live") btnRecToggle.textContent = `📡 ${tier.liveMin}M`;
+        else btnRecToggle.textContent = "REC";
+      }
+      document.getElementById("mode-btn-video").addEventListener("click", () => setRecordMode("video"));
+      document.getElementById("mode-btn-photo").addEventListener("click", () => setRecordMode("photo"));
+      document.getElementById("mode-btn-live").addEventListener("click", () => setRecordMode("live"));
+
+      document.getElementById("btn-live-download").addEventListener("click", () => {
+        const tier = getFollowerTier();
+        if (!tier.canDownload) {
+          showToast("🔒 Video-Download ab 5.000 Followern freigeschaltet");
+          return;
+        }
+        const vid = document.getElementById("live-modal-video");
+        if (!vid.src || vid.style.display === "none") {
+          showToast("Kein herunterladbares Video vorhanden");
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = vid.src;
+        a.download = `globogram-video-${Date.now()}.webm`;
+        a.click();
+        showToast("⬇ Video wird heruntergeladen");
+      });
+
       btnSubmitPost.addEventListener("click", () => {
-        if (!recordedBlobUrl) { showToast("Bitte zuerst ein Live-Video aufnehmen"); return; }
+        const tier = getFollowerTier();
+        if (getTodayPostCount() >= tier.dailyLimit) {
+          showToast(`⏳ Tageslimit (${tier.dailyLimit}/Tag) erreicht — mehr ab nächster Follower-Stufe`);
+          return;
+        }
+        if (!recordedBlobUrl) { showToast("Bitte zuerst aufnehmen"); return; }
+        const category = document.getElementById("post-category-select").value || "Allgemein";
+        const meetingTitle = document.getElementById("post-meeting-input").value.trim();
         if (!state.myJitteredLoc) resolveMyPrivacyLocation();
         const loc = state.myJitteredLoc;
         const text = document.getElementById("post-text-input").value.trim() || `Direkte ${state.recordRatio} Live-Aufnahme (~${loc.offsetM}m Radius)`;
@@ -3346,7 +3461,10 @@
           author: "orbital_scout",
           handle: "@orbital_scout",
           ratio: state.recordRatio,
-          text,
+          category,
+          mediaType: state.recordMode,
+          meetingTitle,
+          text: `[${category}] ` + text,
           createdAt,
           expiresAt,
           saved: false,
@@ -3362,7 +3480,10 @@
           lat: loc.lat,
           lng: loc.lng,
           ratio: state.recordRatio,
-          text,
+          category,
+          mediaType: state.recordMode,
+          meetingTitle,
+          text: `[${category}] ` + text,
           createdAt,
           expiresAt,
           videoUrl: recordedBlobUrl
@@ -3374,6 +3495,9 @@
             fd.append("video", window.__lastRecordedBlob, `clip-${createdAt}.webm`);
             fd.append("handle", state.profile.handle);
             fd.append("ratio", state.recordRatio);
+            fd.append("category", category);
+            fd.append("mediaType", state.recordMode);
+            fd.append("meetingTitle", meetingTitle);
             fd.append("text", text);
             fd.append("lat", String(loc.lat));
             fd.append("lng", String(loc.lng));
@@ -3389,7 +3513,7 @@
         flyToCity(myCity.id, false, true);
         renderPulse();
         renderProfileArchive();
-        addXp(35, `Gepostet (~${loc.offsetM} m Datenschutz-Versatz)`);
+        showToast(`Gepostet (~${loc.offsetM} m Datenschutz-Versatz)`);
       });
 
       function togglePulse(forceState) {
@@ -3521,16 +3645,43 @@
         post.commentsList.push({ user: state.profile.handle, text: txt });
         inp.value = "";
         renderLiveComments(post);
-        addXp(5, "Kommentar gesendet");
+        showToast("Kommentar gesendet");
       });
 
-      document.getElementById("btn-live-like").addEventListener("click", () => {
+      document.getElementById("btn-live-like").addEventListener("click", async e => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
         if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0];
         if (!post) return;
-        post.likes = (post.likes || 0) + 1;
-        addXp(5, `❤️ Like (${post.likes})`);
+        const btn = e.currentTarget;
+
+        post.liked = !post.liked;
+        post.likes = Math.max(0, (post.likes || 0) + (post.liked ? 1 : -1));
+
+        if (serverMode) {
+          try {
+            const res = await apiFetch(`/api/videos/${encodeURIComponent(post.id)}/like`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ user: state.profile.handle })
+            });
+            if (res.ok) {
+              const d = await res.json();
+              post.likes = d.likes;
+              post.liked = d.liked;
+            }
+          } catch (err) {}
+        }
+
+        btn.textContent = post.liked ? `❤️ Geliked (${post.likes})` : `🤍 Like (${post.likes})`;
+        btn.style.borderColor = post.liked ? "#f43f5e" : "";
+        btn.style.color = post.liked ? "#f43f5e" : "";
+        if (post.liked) {
+          if (!post.likeXpGiven) { post.likeXpGiven = true; showToast(`❤️ Like (${post.likes})`); }
+          else showToast(`❤️ Geliked (${post.likes})`);
+        } else {
+          showToast(`Like entfernt (${post.likes})`);
+        }
       });
 
       document.getElementById("btn-live-follow").addEventListener("click", e => {
@@ -3908,6 +4059,9 @@
         if (state.auth.mode === "register" && nameVal) {
           state.profile.name = nameVal;
           state.profile.handle = "@" + nameVal.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 18);
+          state.profile.link = window.location.origin + "/" + state.profile.handle;
+          state.profile.followers = 0;
+          state.profile.following = 0;
         }
 
         if (serverMode) {
@@ -3930,7 +4084,7 @@
               closeModal("modal-auth");
               renderProfileArchive();
               submitBtn.disabled = false; submitBtn.textContent = "📨 Bestätigungscode senden";
-              addXp(25, `✓ Angemeldet als ${state.profile.handle}`);
+              showToast(`✓ Angemeldet als ${state.profile.handle}`);
               return;
             }
             document.getElementById("auth-step-form").style.display = "none";
@@ -3971,13 +4125,13 @@
             if (!res.ok) { showToast("❌ " + (data.error || "Falscher Code")); return; }
             state.auth.loggedIn = true;
             state.auth.sessionToken = data.token;
-            if (data.user) { state.profile.handle = data.user.handle; state.profile.name = data.user.name; }
+            if (data.user) { state.profile.handle = data.user.handle; state.profile.name = data.user.name; state.profile.link = window.location.origin + "/" + data.user.handle; }
             document.getElementById("auth-code-input").value = "";
             saveAppState();
             document.getElementById("welcome-gate").classList.add("hidden");
             closeModal("modal-auth");
             renderProfileArchive();
-            addXp(25, `✓ Verifiziert als ${state.profile.handle}`);
+            showToast(`✓ Verifiziert als ${state.profile.handle}`);
             return;
           } catch (e) {}
         }
@@ -3993,7 +4147,7 @@
         document.getElementById("welcome-gate").classList.add("hidden");
         closeModal("modal-auth");
         renderProfileArchive();
-        addXp(25, `✓ Angemeldet als ${state.profile.handle}`);
+        showToast(`✓ Angemeldet als ${state.profile.handle}`);
       });
 
       renderProfileArchive();
