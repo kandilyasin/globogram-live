@@ -369,6 +369,68 @@
     }
     .notif-del-btn:hover { background: rgba(244,63,94,0.15); color: #f43f5e; }
 
+    /* RESPONSIVE MOBILE TOP BAR + PREMIUM TIER CARDS */
+    @media (max-width: 520px) {
+      .ig-nav-row { padding: 0 8px; gap: 6px; }
+      .ig-brand { font-size: 13.5px; gap: 5px; }
+      .live-badge { display: none; }
+      .ig-controls-pill { gap: 1px; padding: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+      .ig-controls-pill::-webkit-scrollbar { display: none; }
+      .header-pill-btn { padding: 0 7px; height: 26px; font-size: 10.5px; }
+      #zoom-pill { top: calc(114px + var(--safe-top)); right: 8px; height: 32px; padding: 0 7px; gap: 5px; }
+      #zoom-range { width: 62px; }
+      .orbital-frame { top: calc(154px + var(--safe-top)); }
+    }
+    .sh-sub-list {
+      margin: 6px 0 10px 0 !important;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tier-pro-card {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .tier-pro-card.active {
+      background: linear-gradient(145deg, rgba(0, 186, 124, 0.14), rgba(56, 189, 248, 0.06));
+      border-color: rgba(0, 186, 124, 0.45);
+    }
+    .tier-pro-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .tier-pro-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: -0.01em;
+    }
+    .tier-pro-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: #94a3b8;
+      letter-spacing: 0.03em;
+    }
+    .tier-pro-card.active .tier-pro-badge {
+      background: rgba(0, 186, 124, 0.22);
+      color: #34d399;
+    }
+    .tier-pro-perks {
+      font-size: 10.5px;
+      color: #94a3b8;
+      line-height: 1.35;
+    }
+    .tier-pro-card.active .tier-pro-perks { color: #cbd5e1; }
+
     /* 3D GLOBUS CANVAS */
     #globe-stage {
       position: fixed;
@@ -1894,7 +1956,7 @@
       </svg>
       <span style="font-size:16px;font-weight:900;letter-spacing:-0.02em;">GLØBØGRAM</span>
     </div>
-    <input class="sh-search" id="sh-menu-search" type="search" placeholder="🔍 Suchen…" />
+    <input class="sh-search" id="sh-menu-search" type="search" placeholder="Suchen…" />
     <div class="sh-nav" id="sh-nav-list">
       <button class="sh-item active" data-sh="globe" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Startseite (Globus)</span></button>
       <button class="sh-item" data-sh="pulse" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>World Pulse</span></button>
@@ -1905,7 +1967,7 @@
       <div class="sh-sub-list" id="sh-tiers-sub"></div>
     </div>
     <div class="sh-bottom-bar">
-      <button class="sh-settings-pill" id="sh-btn-settings" type="button"><span>⚙️</span><span>Einstellungen</span></button>
+      <button class="sh-settings-pill" id="sh-btn-settings" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Einstellungen</span></button>
       <button class="sh-close-btn" id="sh-btn-close" type="button">✕</button>
     </div>
   </aside>
@@ -4888,10 +4950,28 @@
         if (!sub) return;
         const followers = state.profile.followers || 0;
         const current = getFollowerTier(followers);
-        sub.innerHTML = `<div style="color:#38bdf8;font-weight:800;margin-bottom:2px;">Aktuell: ${current.name} (${getTodayPostCount()}/${current.dailyLimit} heute)</div>` +
+        const nextTier = FOLLOWER_TIERS.find(t => t.minFollowers > followers) || null;
+        const pct = nextTier ? Math.min(100, Math.round((followers / nextTier.minFollowers) * 100)) : 100;
+
+        sub.innerHTML = `
+          <div style="padding:8px 10px;border-radius:12px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);margin-bottom:2px;">
+            <div style="display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:#cbd5e1;margin-bottom:5px;">
+              <span>Heute: ${getTodayPostCount()} / ${current.dailyLimit} Uploads</span>
+              <span style="color:#38bdf8;">${nextTier ? `${followers.toLocaleString("de-DE")} / ${nextTier.minFollowers.toLocaleString("de-DE")} Follower` : "MAX STUFE"}</span>
+            </div>
+            <div class="xp-bar-track" style="height:5px;"><div class="xp-bar-fill" style="width:${pct}%;"></div></div>
+          </div>` +
           FOLLOWER_TIERS.map(t => {
             const ok = followers >= t.minFollowers;
-            return `<div class="sh-sub-row ${ok ? "unlocked" : ""}">${ok ? "✓" : "🔒"} ${t.minFollowers.toLocaleString("de-DE")}+ Follower: ${t.perks}</div>`;
+            const isCurr = t.level === current.level;
+            return `
+              <div class="tier-pro-card ${ok ? "active" : ""}">
+                <div class="tier-pro-top">
+                  <span class="tier-pro-name">${t.name}</span>
+                  <span class="tier-pro-badge">${isCurr ? "AKTIV" : ok ? "FREIGESCHALTET" : `AB ${t.minFollowers.toLocaleString("de-DE")}`}</span>
+                </div>
+                <div class="tier-pro-perks">${t.perks}</div>
+              </div>`;
           }).join("");
       }
 
