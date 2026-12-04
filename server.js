@@ -266,10 +266,11 @@ app.get("/api/pulse/top-views", (req, res) => {
 });
 
 function getFollowerTierServer(followers) {
-  if (followers >= 5000) return { level: 4, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
-  if (followers >= 1000) return { level: 3, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
-  if (followers >= 500) return { level: 2, dailyLimit: 10, canPhoto: true, liveMinutes: 0, canDownload: false, verified: false };
-  return { level: 1, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
+  if (followers >= 5000) return { level: 5, maxRecSec: 300, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
+  if (followers >= 1000) return { level: 4, maxRecSec: 180, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
+  if (followers >= 500) return { level: 3, maxRecSec: 30, dailyLimit: 10, canPhoto: true, liveMinutes: 0, canDownload: false, verified: false };
+  if (followers >= 55) return { level: 2, maxRecSec: 30, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
+  return { level: 1, maxRecSec: 15, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
 }
 
 app.post("/api/videos", upload.single("video"), (req, res) => {

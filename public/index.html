@@ -126,6 +126,127 @@
       color: #cbd5e1;
     }
 
+    /* SHOPIFY-STYLE LEFT SIDEBAR MENU */
+    #shopify-drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 55;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+    #shopify-drawer-backdrop.open { opacity: 1; visibility: visible; }
+    #shopify-drawer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 288px;
+      max-width: 84vw;
+      z-index: 56;
+      background: #0b0d10;
+      color: #f1f5f9;
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      transform: translateX(-100%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      padding: calc(14px + var(--safe-top)) 14px calc(16px + var(--safe-bottom));
+    }
+    #shopify-drawer.open { transform: translateX(0); }
+    .sh-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .sh-search {
+      width: 100%;
+      background: #1c1f24;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      padding: 8px 14px;
+      color: #f8fafc;
+      font-size: 13px;
+      font-family: inherit;
+      margin-bottom: 14px;
+    }
+    .sh-nav {
+      flex: 1;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+    .sh-nav::-webkit-scrollbar { display: none; }
+    .sh-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .sh-item:hover, .sh-item.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+    }
+    .sh-sub-list {
+      margin: 4px 0 8px 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 11.5px;
+      color: #94a3b8;
+    }
+    .sh-sub-row.unlocked { color: #34d399; font-weight: 700; }
+    .sh-bottom-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-top: 10px;
+    }
+    .sh-settings-pill {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: #1c1f24;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sh-close-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #1c1f24;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .story-card-preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
     /* 3D GLOBUS CANVAS */
     #globe-stage {
       position: fixed;
@@ -1613,6 +1734,33 @@
     </div>
   </div>
 
+  <!-- SHOPIFY-STYLE LEFT MENU DRAWER -->
+  <div id="shopify-drawer-backdrop"></div>
+  <aside id="shopify-drawer" aria-label="Hauptmenü">
+    <div class="sh-top">
+      <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="24" stroke="#00ba7c" stroke-width="4.5"/>
+        <ellipse cx="32" cy="32" rx="28" ry="11" transform="rotate(-24 32 32)" stroke="#38bdf8" stroke-width="2.5"/>
+        <polygon points="27,23 43,32 27,41" fill="#ffffff"/>
+      </svg>
+      <span style="font-size:16px;font-weight:900;letter-spacing:-0.02em;">GLØBØGRAM</span>
+    </div>
+    <input class="sh-search" id="sh-menu-search" type="search" placeholder="🔍 Suchen…" />
+    <div class="sh-nav" id="sh-nav-list">
+      <button class="sh-item active" data-sh="globe" type="button"><span>🏠</span><span>Startseite (Globus)</span></button>
+      <button class="sh-item" data-sh="pulse" type="button"><span>⚡</span><span>World Pulse</span></button>
+      <button class="sh-item" data-sh="record" type="button"><span>🎥</span><span>Video aufnehmen</span></button>
+      <button class="sh-item" data-sh="share" type="button"><span>📸</span><span>Share Studio</span></button>
+      <button class="sh-item" data-sh="profile" type="button"><span>👤</span><span>Mein Profil</span></button>
+      <button class="sh-item" data-sh="tiers" type="button" style="margin-top:4px;"><span>📊</span><span>Creator-Stufen &amp; Limits</span></button>
+      <div class="sh-sub-list" id="sh-tiers-sub"></div>
+    </div>
+    <div class="sh-bottom-bar">
+      <button class="sh-settings-pill" id="sh-btn-settings" type="button"><span>⚙️</span><span>Einstellungen</span></button>
+      <button class="sh-close-btn" id="sh-btn-close" type="button">✕</button>
+    </div>
+  </aside>
+
   <!-- 3D GLOBE STAGE -->
   <div id="globe-stage"></div>
 
@@ -1636,6 +1784,7 @@
   <header id="ig-header">
     <div class="ig-nav-row">
       <div class="ig-brand">
+        <button class="header-pill-btn" id="btn-open-shopify-menu" type="button" style="padding:0 6px;font-size:17px;color:var(--text-main);" title="Menü">☰</button>
         <svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-label="GLØBØGRAM Logo">
           <defs>
             <linearGradient id="gg-grad" x1="8" y1="56" x2="56" y2="8" gradientUnits="userSpaceOnUse">
@@ -1844,15 +1993,7 @@
         <button class="btn-primary-full" id="btn-save-prof" type="button">✓ Profil speichern</button>
       </div>
 
-      <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;margin-bottom:4px;">
-        <span id="rank-current-name">LVL 1 · Scout</span>
-        <span id="rank-xp-label" style="color:var(--hud-cyan);">0 / 100 XP</span>
-      </div>
-      <div class="xp-bar-track">
-        <div class="xp-bar-fill" id="rank-xp-fill" style="width:0%;"></div>
-      </div>
 
-      <div id="prof-tier-perks" style="font-size:11px;color:var(--text-muted);margin-top:6px;line-height:1.45;"></div>
       <div class="ig-prof-tabs">
         <button class="ig-prof-tab active" data-ptab="all" type="button">▦ Alle</button>
         <button class="ig-prof-tab" data-ptab="active" type="button">🟢 24h Aktiv</button>
@@ -1875,8 +2016,9 @@
         <button class="tpl-pill" data-tpl="glass" type="button">Editorial Glass</button>
         <button class="tpl-pill" data-tpl="pulse" type="button">IG Pulse</button>
       </div>
-      <div class="story-card-preview">
+      <div class="story-card-preview" id="share-preview-box">
         <img id="share-preview-img" alt="Story Card Vorschau" />
+        <video id="share-preview-video" autoplay muted loop playsinline style="display:none;"></video>
       </div>
       <div class="form-group">
         <label class="form-label" for="share-note-input">Eigene Story-Notiz</label>
@@ -1918,7 +2060,7 @@
       <div class="fs-cam-bottom">
         <div class="privacy-loc-box" id="privacy-loc-box">
           <div>
-            <div style="font-weight:800;color:#34d399;">🛡️ ~10–20 m Schutzradius · ⏱️ Max. 15 Sek. (Pro bald länger)</div>
+            <div style="font-weight:800;color:#34d399;">🛡️ ~10–20 m Schutzradius · 24h Live</div>
             <div id="privacy-loc-status" style="font-size:10px;color:#cbd5e1;margin-top:1px;">Standort wird ermittelt…</div>
           </div>
           <button class="pin-prev-step" id="btn-refresh-gps" type="button">📍</button>
@@ -1935,8 +2077,8 @@
             <option value="Allgemein">⚡ Allgemein</option>
           </select>
           <button class="ratio-btn active" id="mode-btn-video" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">🎥 Video</button>
-          <button class="ratio-btn" id="mode-btn-photo" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📷 Foto (500+)</button>
-          <button class="ratio-btn" id="mode-btn-live" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📡 Live (1k+)</button>
+          <button class="ratio-btn" id="mode-btn-photo" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📷 Foto</button>
+          <button class="ratio-btn" id="mode-btn-live" type="button" style="background:rgba(15,23,42,0.85);border:1px solid var(--border);white-space:nowrap;">📡 Live</button>
         </div>
         <input class="form-input" id="post-meeting-input" type="text" maxlength="60" placeholder="Meeting-Thema / Raum-Angabe…" style="display:none;background:rgba(15,23,42,0.78);color:#ffffff;" />
         <input class="form-input" id="post-text-input" type="text" maxlength="160" placeholder="Kurze Live-Beschreibung (keine Galerie-Uploads)…" style="background:rgba(15,23,42,0.78);color:#ffffff;" />
@@ -2167,10 +2309,11 @@
       }
 
       const FOLLOWER_TIERS = [
-        { level: 1, name: "Starter", minFollowers: 0, dailyLimit: 3, canPhoto: false, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 1 · 3/TAG", perks: "3 Videos/Tag (15 Sek.)" },
-        { level: 2, name: "Creator", minFollowers: 500, dailyLimit: 10, canPhoto: true, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 2 · 10/TAG", perks: "10 Videos & Fotos/Tag" },
-        { level: 3, name: "Live-Host", minFollowers: 1000, dailyLimit: 20, canPhoto: true, liveMin: 30, canDownload: false, verified: false, badge: "STUFE 3 · LIVE 30M", perks: "20/Tag + Live-Meeting (30 Min.)" },
-        { level: 4, name: "Verified Pro", minFollowers: 5000, dailyLimit: 50, canPhoto: true, liveMin: 60, canDownload: true, verified: true, badge: "✓ PRO · 50/TAG", perks: "Blauer Haken + 50/Tag + Live 1h + Download" }
+        { level: 1, name: "Starter", minFollowers: 0, maxRecSec: 15, dailyLimit: 3, canPhoto: false, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 1", perks: "15 Sek. Videos · 3/Tag" },
+        { level: 2, name: "Rising", minFollowers: 55, maxRecSec: 30, dailyLimit: 3, canPhoto: false, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 2", perks: "30 Sek. Videos · 3/Tag" },
+        { level: 3, name: "Creator", minFollowers: 500, maxRecSec: 30, dailyLimit: 10, canPhoto: true, liveMin: 0, canDownload: false, verified: false, badge: "STUFE 3", perks: "30 Sek. · 10 Videos & Fotos/Tag" },
+        { level: 4, name: "Live-Host", minFollowers: 1000, maxRecSec: 180, dailyLimit: 20, canPhoto: true, liveMin: 30, canDownload: false, verified: false, badge: "STUFE 4", perks: "3 Min. Videos · 20/Tag · Live 30 Min." },
+        { level: 5, name: "Verified Pro", minFollowers: 5000, maxRecSec: 300, dailyLimit: 50, canPhoto: true, liveMin: 60, canDownload: true, verified: true, badge: "✓ PRO", perks: "Blauer Haken · 5 Min. · 50/Tag · Live 1h · Download" }
       ];
 
       const state = {
@@ -2203,8 +2346,8 @@
           handle: "@orbital_scout",
           bio: "🌍 Live-Momente in 16:9 & 9:16 direkt aus dem Orbit · 24h Ephemeral",
           link: "https://globogram.live/@orbital_scout",
-          followers: 1248,
-          following: 184,
+          followers: 0,
+          following: 0,
           notifOn: true,
           dataSaver: false
         },
@@ -2266,7 +2409,7 @@
           const savedXp = localStorage.getItem("globogram_xp");
           if (savedXp && !Number.isNaN(Number(savedXp))) state.xp = Math.max(0, Number(savedXp));
           const savedProf = localStorage.getItem("globogram_profile");
-          if (savedProf) Object.assign(state.profile, JSON.parse(savedProf));
+          if (savedProf) { Object.assign(state.profile, JSON.parse(savedProf)); if (state.profile.followers === 1248) state.profile.followers = 0; if (state.profile.following === 184) state.profile.following = 0; }
           const savedAuth = localStorage.getItem("globogram_auth");
           if (savedAuth) Object.assign(state.auth, JSON.parse(savedAuth));
           const savedMeta = localStorage.getItem("globogram_archive_meta");
@@ -2504,23 +2647,7 @@
         const vBadge = document.getElementById("prof-verified-badge");
         if (vBadge) vBadge.style.display = current.verified ? "inline-flex" : "none";
 
-        document.getElementById("rank-current-name").textContent = `Stufe ${current.level} · ${current.name} (${getTodayPostCount()}/${current.dailyLimit} heute)`;
-        if (next) {
-          const span = next.minFollowers - current.minFollowers;
-          const pct = Math.min(100, Math.round(((followers - current.minFollowers) / span) * 100));
-          document.getElementById("rank-xp-label").textContent = `${followers.toLocaleString("de-DE")} / ${next.minFollowers.toLocaleString("de-DE")} Follower`;
-          document.getElementById("rank-xp-fill").style.width = `${pct}%`;
-        } else {
-          document.getElementById("rank-xp-label").textContent = `${followers.toLocaleString("de-DE")} Follower · PRO`;
-          document.getElementById("rank-xp-fill").style.width = "100%";
-        }
-        const perksEl = document.getElementById("prof-tier-perks");
-        if (perksEl) {
-          perksEl.innerHTML = FOLLOWER_TIERS.map(t => {
-            const ok = followers >= t.minFollowers;
-            return `<div style="color:${ok ? "var(--live-green)" : "var(--text-muted)"};">${ok ? "✓" : "🔒"} <strong>${t.minFollowers.toLocaleString("de-DE")}+ Follower:</strong> ${t.perks}</div>`;
-          }).join("");
-        }
+        renderShopifyMenuTiers();
 
         const list = document.getElementById("profile-archive-list");
         list.innerHTML = "";
@@ -3128,20 +3255,20 @@
             recPill.classList.remove("active");
             clearInterval(recTimerInterval);
           };
-          const MAX_REC_SEC = 15;
+          const MAX_REC_SEC = getFollowerTier().maxRecSec;
+          const fmtSec = sec => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
           mediaRecorder.start();
           recSeconds = 0;
-          recTimerEl.textContent = "00:00 / 00:15";
+          recTimerEl.textContent = `00:00 / ${fmtSec(MAX_REC_SEC)}`;
           recPill.classList.add("active");
           btnRecToggle.classList.add("recording");
           btnRecToggle.textContent = "STOP";
           recTimerInterval = setInterval(() => {
             recSeconds += 1;
-            const secStr = String(recSeconds).padStart(2, "0");
-            recTimerEl.textContent = `00:${secStr} / 00:15`;
+            recTimerEl.textContent = `${fmtSec(recSeconds)} / ${fmtSec(MAX_REC_SEC)}`;
             if (recSeconds >= MAX_REC_SEC && mediaRecorder && mediaRecorder.state === "recording") {
               mediaRecorder.stop();
-              showToast("⏱️ Max. 15 Sek. erreicht (Pro-Accounts bald länger)");
+              showToast(`⏱️ Max. Aufnahmedauer (${fmtSec(MAX_REC_SEC)}) erreicht`);
             }
           }, 1000);
         } else if (mediaRecorder.state === "recording") {
@@ -3266,7 +3393,17 @@
         ctx.fillText(`${getFollowerTier().badge}  ·  ${new Date().toLocaleDateString("de-DE")}`, 128, 1798);
 
         const dataUrl = c.toDataURL("image/png");
-        document.getElementById("share-preview-img").src = dataUrl;
+        const prevImg = document.getElementById("share-preview-img");
+        const prevVid = document.getElementById("share-preview-video");
+        if (post && post.videoUrl) {
+          prevImg.style.display = "none";
+          prevVid.src = post.videoUrl;
+          prevVid.style.display = "block";
+        } else {
+          prevVid.style.display = "none";
+          prevImg.src = dataUrl;
+          prevImg.style.display = "block";
+        }
         return dataUrl;
       }
 
@@ -4148,6 +4285,63 @@
         closeModal("modal-auth");
         renderProfileArchive();
         showToast(`✓ Angemeldet als ${state.profile.handle}`);
+      });
+
+      // Shopify-Style Left Menu Drawer & Creator Tiers
+      function renderShopifyMenuTiers() {
+        const sub = document.getElementById("sh-tiers-sub");
+        if (!sub) return;
+        const followers = state.profile.followers || 0;
+        const current = getFollowerTier(followers);
+        sub.innerHTML = `<div style="color:#38bdf8;font-weight:800;margin-bottom:2px;">Aktuell: ${current.name} (${getTodayPostCount()}/${current.dailyLimit} heute)</div>` +
+          FOLLOWER_TIERS.map(t => {
+            const ok = followers >= t.minFollowers;
+            return `<div class="sh-sub-row ${ok ? "unlocked" : ""}">${ok ? "✓" : "🔒"} ${t.minFollowers.toLocaleString("de-DE")}+ Follower: ${t.perks}</div>`;
+          }).join("");
+      }
+
+      function toggleShopifyMenu(open) {
+        const dr = document.getElementById("shopify-drawer");
+        const bd = document.getElementById("shopify-drawer-backdrop");
+        const isOpen = typeof open === "boolean" ? open : !dr.classList.contains("open");
+        if (isOpen) renderShopifyMenuTiers();
+        dr.classList.toggle("open", isOpen);
+        bd.classList.toggle("open", isOpen);
+      }
+
+      document.getElementById("btn-open-shopify-menu").addEventListener("click", () => toggleShopifyMenu(true));
+      document.getElementById("sh-btn-close").addEventListener("click", () => toggleShopifyMenu(false));
+      document.getElementById("shopify-drawer-backdrop").addEventListener("click", () => toggleShopifyMenu(false));
+
+      document.getElementById("sh-menu-search").addEventListener("input", e => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll("#sh-nav-list .sh-item").forEach(btn => {
+          btn.style.display = !q || btn.textContent.toLowerCase().includes(q) ? "flex" : "none";
+        });
+      });
+
+      document.querySelectorAll("#sh-nav-list .sh-item").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.sh;
+          if (action === "tiers") {
+            const sub = document.getElementById("sh-tiers-sub");
+            sub.style.display = sub.style.display === "none" ? "flex" : "none";
+            return;
+          }
+          toggleShopifyMenu(false);
+          if (action === "globe") togglePulse(false);
+          else if (action === "pulse") togglePulse(true);
+          else if (action === "record") openRecorderModal();
+          else if (action === "share") { renderShareCard(); openModal("modal-share"); }
+          else if (action === "profile") { renderProfileArchive(); openModal("modal-profile"); }
+        });
+      });
+
+      document.getElementById("sh-btn-settings").addEventListener("click", () => {
+        toggleShopifyMenu(false);
+        renderProfileArchive();
+        openModal("modal-profile");
+        document.getElementById("prof-menu-drawer").classList.add("open");
       });
 
       renderProfileArchive();
