@@ -419,6 +419,33 @@
       transform: translate(-50%, -50%) scale(1.06);
       border-color: #ffffff;
     }
+    .globe-pin.other-led {
+      border-color: rgba(56, 189, 248, 0.85);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+    .globe-pin.other-led .pin-dot {
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8, 0 0 20px #1d9bf0;
+    }
+    .globe-pin.mine-led {
+      border-color: rgba(0, 186, 124, 0.95);
+      box-shadow: 0 0 16px rgba(0, 186, 124, 0.65);
+    }
+    .globe-pin.mine-led .pin-dot {
+      background: #00ba7c;
+      box-shadow: 0 0 12px #00ba7c, 0 0 24px #34d399;
+    }
+    .globe-pin.led-only {
+      padding: 4px 7px;
+      background: rgba(6, 15, 28, 0.86);
+      border: 1px solid rgba(0, 186, 124, 0.75);
+      box-shadow: 0 0 14px rgba(0, 186, 124, 0.55);
+    }
+    .globe-pin.led-only .pin-dot {
+      width: 9px;
+      height: 9px;
+      box-shadow: 0 0 12px #00ba7c, 0 0 22px #38bdf8;
+    }
     .globe-pin.cluster {
       background: var(--ig-grad);
       border-color: #ffffff;
@@ -2311,7 +2338,7 @@
           <input class="form-input" id="auth-pass-input" type="password" placeholder="Mind. 6 Zeichen" />
         </div>
         <div id="auth-error-msg" style="display:none;color:#f43f5e;font-size:11.5px;font-weight:700;margin-bottom:6px;"></div>
-        <button class="btn-primary-full" id="btn-auth-submit" type="button">📨 Bestätigungscode senden</button>
+        <button class="btn-primary-full" id="btn-auth-submit" type="button">Anmelden</button>
       </div>
 
       <div id="auth-step-verify" style="display:none;">
@@ -3018,6 +3045,17 @@
         );
       }
 
+      function vec3ToLatLng(v) {
+        const n = v.clone().normalize();
+        const lat = Math.asin(Math.max(-1, Math.min(1, n.y))) * (180 / Math.PI);
+        const theta = Math.atan2(n.z, -n.x);
+        let lng = (theta * (180 / Math.PI)) - 180;
+        while (lng < -180) lng += 360;
+        while (lng > 180) lng -= 360;
+        return { lat, lng };
+      }
+      const _invQuat = new THREE.Quaternion();
+      const _centerVec = new THREE.Vector3();
       let rotY = -1.8, rotX = 0.65, targetRotY = rotY, targetRotX = rotX, velY = 0, velX = 0, flyActive = false;
       const activePointers = new Map();
       let prevPinchDist = null;
@@ -3423,6 +3461,24 @@
       document.getElementById("ratio-btn-9-16").addEventListener("click", () => setRecordRatio("9:16"));
 
       btnRecToggle.addEventListener("click", () => {
+        if (state.recordMode === "photo") {
+          const c = document.createElement("canvas");
+          c.width = camPreview.videoWidth || 720;
+          c.height = camPreview.videoHeight || 1280;
+          c.getContext("2d").drawImage(camPreview, 0, 0, c.width, c.height);
+          c.toBlob(blob => {
+            if (!blob) return;
+            window.__lastRecordedBlob = blob;
+            recordedBlobUrl = URL.createObjectURL(blob);
+            camPreview.style.display = "none";
+            camRecorded.src = recordedBlobUrl;
+            camRecorded.style.display = "block";
+            btnRecToggle.style.display = "none";
+            btnRecRetake.style.display = "block";
+            btnSubmitPost.disabled = false;
+          }, "image/jpeg", 0.9);
+          return;
+        }
         if (!mediaRecorder || mediaRecorder.state === "inactive") {
           if (!camStream) { showToast("Kamera nicht bereit"); return; }
           recordedChunks = [];
@@ -3769,7 +3825,9 @@
           showToast(`⏳ Tageslimit (${tier.dailyLimit}/Tag) erreicht — mehr ab nächster Follower-Stufe`);
           return;
         }
-        if (!recordedBlobUrl) { showToast("Bitte zuerst aufnehmen"); return; }
+        const activeMediaUrl = recordedBlobUrl || (camRecorded.style.display !== "none" && camRecorded.src ? camRecorded.src : null);
+        if (!activeMediaUrl) { showToast("Bitte zuerst aufnehmen"); return; }
+        recordedBlobUrl = activeMediaUrl;
         const category = document.getElementById("post-category-select").value || "Allgemein";
         const meetingTitle = document.getElementById("post-meeting-input").value.trim();
         if (!state.myJitteredLoc) {
@@ -4204,99 +4262,115 @@
         camera.position.z = zoomToCameraDist(state.currentZoom);
         renderer.render(scene, camera);
 
-        const w = window.innerWidth, h = window.innerHeight;
-        const camDir = new THREE.Vector3(0, 0, 1);
-        const clusterMode = state.currentZoom < 40;
-        const showPreviews = !clusterMode && !state.pulseOpen;
-        const previewCandidates = [];
-        reticleEl.style.display = "none";
-
-        // Group cities by country for Zoom-Out Country Clustering (e.g., Türkei 10+)
-        const countryGroups = new Map();
-        CITIES.forEach(city => {
-          if (!countryGroups.has(city.country)) countryGroups.set(city.country, []);
-          countryGroups.get(city.country).push(city);
-        });
-        clusterEls.forEach(cel => { cel.style.display = "none"; });
-
-        const clusteredCityIds = new Set();
-        if (clusterMode) {
-          countryGroups.forEach((group, countryName) => {
-            if (group.length <= 1) return;
-            const totalVideos = group.reduce((sum, c) => sum + c.posts.length, 0);
-            if (totalVideos === 0) return;
-            group.forEach(c => clusteredCityIds.add(c.id));
-
-            const avgLat = group.reduce((s, c) => s + c.lat, 0) / group.length;
-            const avgLng = group.reduce((s, c) => s + c.lng, 0) / group.length;
-            const worldPos = latLngToVec3(avgLat, avgLng, earthRadius * 1.01).applyEuler(globeGroup.rotation);
-            if (worldPos.clone().normalize().dot(camDir) < 0.14) return;
-
-            let cel = clusterEls.get(countryName);
-            if (!cel) {
-              cel = document.createElement("button");
-              cel.type = "button";
-              cel.className = "globe-pin cluster";
-              cel.innerHTML = `<span class="pin-dot"></span><span class="cl-name"></span><span class="pin-count multi"></span>`;
-              cel.addEventListener("click", () => {
-                setZoom(58);
-                flyToCity(group[0].id, true, true);
-              });
-              pinsLayer.appendChild(cel);
-              clusterEls.set(countryName, cel);
-            }
-            const proj = worldPos.project(camera);
-            cel.style.display = "inline-flex";
-            cel.style.left = `${(proj.x * 0.5 + 0.5) * w}px`;
-            cel.style.top = `${(-proj.y * 0.5 + 0.5) * h}px`;
-            cel.querySelector(".cl-name").textContent = countryName;
-            cel.querySelector(".pin-count").textContent = `${totalVideos}+`;
-          });
+        if (state.opticsOn && state.viewMode === "3d") {
+          _invQuat.setFromEuler(globeGroup.rotation).invert();
+          _centerVec.set(0, 0, 1).applyQuaternion(_invQuat);
+          const centerCoord = vec3ToLatLng(_centerVec);
+          const latS = `${Math.abs(centerCoord.lat).toFixed(4)}° ${centerCoord.lat >= 0 ? "N" : "S"}`;
+          const lngS = `${Math.abs(centerCoord.lng).toFixed(4)}° ${centerCoord.lng >= 0 ? "E" : "W"}`;
+          const altKm = Math.max(12, Math.round(zoomToCameraDist(state.currentZoom) * 420));
+          orbTl.innerHTML = `FADENKREUZ // ${latS}<br>LNG: ${lngS} · ${altKm} KM`;
+          orbBl.textContent = `ZOOM: ${Math.round(state.currentZoom)}% · ECHTZEIT-KOORDINATEN`;
         }
 
+        const w = window.innerWidth, h = window.innerHeight;
+        const camDir = new THREE.Vector3(0, 0, 1);
+        const showPreviews = state.currentZoom >= 93 && !state.pulseOpen;
+        const previewCandidates = [];
+        reticleEl.style.display = "none";
+        clusterEls.forEach(cel => { cel.style.display = "none"; });
+
         const followedSet = new Set(state.creators.filter(c => c.followed).map(c => c.handle));
+        const frontCities = [];
         CITIES.forEach(city => {
           const el = pinEls.get(city.id);
           const prevCard = previewEls.get(city.id);
           if (!el || !prevCard) return;
-
           const visiblePosts = state.globeScope === "following"
             ? city.posts.filter(p => followedSet.has(p.handle) || p.handle === state.profile.handle)
             : city.posts;
-          if (state.globeScope === "following" && visiblePosts.length === 0) {
+          if (visiblePosts.length === 0) {
             el.style.display = "none"; prevCard.style.display = "none"; return;
           }
-
-          if (clusteredCityIds.has(city.id)) {
-            el.style.display = "none";
-            prevCard.style.display = "none";
-            return;
-          }
-
           const worldPos = latLngToVec3(city.lat, city.lng, earthRadius * 1.01).applyEuler(globeGroup.rotation);
           if (worldPos.clone().normalize().dot(camDir) < 0.14) {
             el.style.display = "none"; prevCard.style.display = "none"; return;
           }
+          const proj = worldPos.project(camera);
+          frontCities.push({
+            city,
+            el,
+            prevCard,
+            count: visiblePosts.length,
+            sx: (proj.x * 0.5 + 0.5) * w,
+            sy: (-proj.y * 0.5 + 0.5) * h
+          });
+        });
 
-          const projected = worldPos.project(camera);
-          const sx = (projected.x * 0.5 + 0.5) * w;
-          const sy = (-projected.y * 0.5 + 0.5) * h;
+        // Proximity clustering: radius grows the further you zoom out; disabled >= 93%
+        const clusterPx = showPreviews ? 0 : (state.currentZoom < 30 ? 95 : state.currentZoom < 60 ? 56 : 30);
+        const consumed = new Set();
 
-          el.style.display = "inline-flex"; el.style.left = `${sx}px`; el.style.top = `${sy}px`;
+        frontCities.forEach((item, idx) => {
+          if (consumed.has(item.city.id)) return;
+          const neighbors = [item];
+          if (clusterPx > 0) {
+            for (let j = idx + 1; j < frontCities.length; j++) {
+              const other = frontCities[j];
+              if (!consumed.has(other.city.id) && Math.hypot(item.sx - other.sx, item.sy - other.sy) < clusterPx) {
+                neighbors.push(other);
+                consumed.add(other.city.id);
+              }
+            }
+          }
+
+          if (neighbors.length > 1) {
+            item.el.style.display = "none";
+            item.prevCard.style.display = "none";
+            neighbors.forEach(n => { n.el.style.display = "none"; n.prevCard.style.display = "none"; });
+
+            const total = neighbors.reduce((s, n) => s + n.count, 0);
+            const avgX = neighbors.reduce((s, n) => s + n.sx, 0) / neighbors.length;
+            const avgY = neighbors.reduce((s, n) => s + n.sy, 0) / neighbors.length;
+            const cKey = "prox-" + item.city.id;
+            let cel = clusterEls.get(cKey);
+            if (!cel) {
+              cel = document.createElement("button");
+              cel.type = "button";
+              cel.className = "globe-pin cluster led-only";
+              cel.innerHTML = `<span class="pin-dot"></span><span class="pin-count multi"></span>`;
+              pinsLayer.appendChild(cel);
+              clusterEls.set(cKey, cel);
+            }
+            cel.onclick = () => { setZoom(Math.min(96, state.targetZoom + 28)); flyToCity(item.city.id, false, false); };
+            cel.style.display = "inline-flex";
+            cel.style.left = `${avgX}px`;
+            cel.style.top = `${avgY}px`;
+            cel.querySelector(".pin-count").textContent = `${total}+`;
+            return;
+          }
+
+          const { city, el, prevCard, count, sx, sy } = item;
+          el.style.display = "inline-flex";
+          el.style.left = `${sx}px`;
+          el.style.top = `${sy}px`;
           const isLocked = city.id === state.lockedCityId;
+          const hasMine = city.id === "my-location" || city.posts.some(p => p.handle === state.profile.handle);
           el.classList.toggle("locked", isLocked);
+          el.classList.toggle("led-only", !showPreviews);
+          el.classList.toggle("mine-led", hasMine);
+          el.classList.toggle("other-led", !hasMine);
           const countEl = el.querySelector(".pin-count");
           if (countEl) {
-            const cnt = city.posts.length;
-            countEl.textContent = cnt > 1 ? `${cnt}+` : `${cnt}`;
-            countEl.classList.toggle("multi", cnt > 1);
+            countEl.textContent = count > 1 ? `${count}+` : `${count}`;
+            countEl.classList.toggle("multi", count > 1);
           }
 
           if (isLocked) {
             reticleEl.style.display = "block"; reticleEl.style.left = `${sx}px`; reticleEl.style.top = `${sy}px`;
           }
 
-          if (showPreviews && city.posts.length > 0 && sx > 75 && sx < w - 75 && sy > 250 && sy < h - 125) {
+          if (showPreviews && sx > 75 && sx < w - 75 && sy > 250 && sy < h - 125) {
             const centerDist = Math.hypot(sx - w * 0.5, sy - h * 0.48);
             previewCandidates.push({ city, sx, sy, isLocked, score: isLocked ? -9999 : centerDist });
           } else {
@@ -4393,6 +4467,8 @@
         document.getElementById("auth-tab-login").classList.toggle("active", mode === "login");
         document.getElementById("auth-tab-register").classList.toggle("active", mode === "register");
         document.getElementById("auth-name-wrap").style.display = mode === "register" ? "block" : "none";
+        const sb = document.getElementById("btn-auth-submit");
+        if (sb) sb.textContent = mode === "login" ? "Anmelden" : "Bestätigungscode senden";
       }
       function setAuthChannel(ch) {
         state.auth.channel = ch;
@@ -4473,7 +4549,7 @@
               body: JSON.stringify({ name: nameVal || state.profile.name, channel: state.auth.channel, contact, password })
             });
             const data = await res.json();
-            if (!res.ok) { submitBtn.disabled = false; submitBtn.textContent = "📨 Bestätigungscode senden"; errBox.textContent = data.error || "Fehler"; errBox.style.display = "block"; return; }
+            if (!res.ok) { submitBtn.disabled = false; submitBtn.textContent = state.auth.mode === "login" ? "Anmelden" : "Bestätigungscode senden"; errBox.textContent = data.error || "Fehler"; errBox.style.display = "block"; return; }
             if (data.token && data.user) {
               state.auth.loggedIn = true;
               state.auth.sessionToken = data.token;
@@ -4483,15 +4559,17 @@
               document.getElementById("welcome-gate").classList.add("hidden");
               closeModal("modal-auth");
               renderProfileArchive();
-              submitBtn.disabled = false; submitBtn.textContent = "📨 Bestätigungscode senden";
+              submitBtn.disabled = false; submitBtn.textContent = state.auth.mode === "login" ? "Anmelden" : "Bestätigungscode senden";
               showToast(`✓ Angemeldet als ${state.profile.handle}`);
               return;
             }
             document.getElementById("auth-step-form").style.display = "none";
             document.getElementById("auth-step-verify").style.display = "block";
-            submitBtn.disabled = false; submitBtn.textContent = "📨 Bestätigungscode senden";
+            submitBtn.disabled = false; submitBtn.textContent = state.auth.mode === "login" ? "Anmelden" : "Bestätigungscode senden";
             document.getElementById("auth-verify-info").textContent = data.testCode
-              ? `SMTP noch nicht gesetzt — Testcode: ${data.testCode}`
+              ? (state.auth.channel === "phone"
+                  ? `SMS-Gateway noch nicht verknüpft — Testcode: ${data.testCode}`
+                  : `E-Mail-Dienst noch nicht verknüpft — Testcode: ${data.testCode}`)
               : `Echter 6-stelliger Code wurde an ${contact} gesendet!`;
             return;
           } catch (e) {}
@@ -4504,7 +4582,7 @@
         document.getElementById("auth-verify-info").textContent =
           `Code an ${contact} gesendet (Vorschau-Testcode: ${code}).`;
         submitBtn.disabled = false;
-        submitBtn.textContent = "📨 Bestätigungscode senden";
+        submitBtn.textContent = state.auth.mode === "login" ? "Anmelden" : "Bestätigungscode senden";
       });
 
       document.getElementById("btn-auth-back").addEventListener("click", () => {

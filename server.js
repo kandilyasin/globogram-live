@@ -75,7 +75,20 @@ async function sendVerificationCode(channel, contact, code) {
       return { delivered: true, via: "smtp" };
     }
   }
-  // Optionaler SMS-Webhook (z. B. Twilio / Vonage)
+  // Direkter Twilio SMS-Versand (falls TWILIO_* Env-Vars in Render gesetzt sind)
+  if (channel === "phone" && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM) {
+    const sid = process.env.TWILIO_ACCOUNT_SID.trim();
+    const auth = Buffer.from(`${sid}:${process.env.TWILIO_AUTH_TOKEN.trim()}`).toString("base64");
+    const params = new URLSearchParams({ To: contact, From: process.env.TWILIO_FROM.trim(), Body: `Dein GLØBØGRAM Code: ${code}` });
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+      method: "POST",
+      headers: { "Authorization": `Basic ${auth}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: params.toString()
+    });
+    if (!r.ok) throw new Error("Twilio SMS Fehler: " + (await r.text()));
+    return { delivered: true, via: "twilio-sms" };
+  }
+  // Optionaler SMS-Webhook
   if (channel === "phone" && process.env.SMS_WEBHOOK_URL) {
     await fetch(process.env.SMS_WEBHOOK_URL, {
       method: "POST",
