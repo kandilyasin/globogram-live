@@ -3331,9 +3331,14 @@
         [240, 380, 520].forEach(r => { ctx.beginPath(); ctx.arc(540, 780, r, 0, Math.PI * 2); ctx.stroke(); });
 
         ctx.save(); ctx.beginPath(); ctx.roundRect(80, 310, 920, 600, 42); ctx.clip();
-        const miniCanvas = document.createElement("canvas"); miniCanvas.width = 460; miniCanvas.height = 300;
-        drawLiveScene(miniCanvas, city, Date.now() * 0.001);
-        ctx.drawImage(miniCanvas, 80, 310, 920, 600);
+        const liveVidEl = document.getElementById("share-preview-video");
+        if (post && post.videoUrl && liveVidEl && liveVidEl.readyState >= 2) {
+          ctx.drawImage(liveVidEl, 80, 310, 920, 600);
+        } else {
+          const miniCanvas = document.createElement("canvas"); miniCanvas.width = 460; miniCanvas.height = 300;
+          drawLiveScene(miniCanvas, city, Date.now() * 0.001);
+          ctx.drawImage(miniCanvas, 80, 310, 920, 600);
+        }
         ctx.restore();
 
         ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 4;
@@ -3410,6 +3415,24 @@
 
       document.getElementById("btn-share-ig").addEventListener("click", async () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        const post = city && city.posts[state.postIndexByCity[city.id] || 0];
+        if (post && post.videoUrl) {
+          try {
+            const vRes = await fetch(post.videoUrl);
+            const vBlob = await vRes.blob();
+            const ext = (vBlob.type || "").includes("mp4") ? "mp4" : "webm";
+            const vFile = new File([vBlob], `globogram-${city.id}.${ext}`, { type: vBlob.type || "video/webm" });
+            if (navigator.canShare && navigator.canShare({ files: [vFile] })) {
+              await navigator.share({
+                files: [vFile],
+                title: "GLØBØGRAM Live-Video",
+                text: `🌍 ${city.name}: ${post.text}`
+              });
+              showToast("📸 Live-Video an Instagram übergeben");
+              return;
+            }
+          } catch (err) {}
+        }
         const dataUrl = renderShareCard();
         try {
           const res = await fetch(dataUrl);
