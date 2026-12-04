@@ -121,11 +121,13 @@ function loadDb() {
       parsed.users = parsed.users || {};
       parsed.sessions = parsed.sessions || {};
       parsed.pendingCodes = parsed.pendingCodes || {};
+      parsed.dailyCounts = parsed.dailyCounts || {};
       return parsed;
     } catch (e) {}
   }
   const now = Date.now();
   const initial = {
+    dailyCounts: {},
     users: {},
     sessions: {},
     pendingCodes: {},
@@ -311,8 +313,9 @@ app.post("/api/videos", upload.single("video"), (req, res) => {
   const db = loadDb();
   const prof = db.profiles[handle] || { followers: 0 };
   const tier = getFollowerTierServer(prof.followers || 0);
-  const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0);
-  const todayCount = db.videos.filter(v => v.handle === handle && v.createdAt >= todayStart.getTime()).length;
+  const todayKey = `${handle}|${new Date().toISOString().slice(0, 10)}`;
+  db.dailyCounts = db.dailyCounts || {};
+  const todayCount = db.dailyCounts[todayKey] || 0;
   if (todayCount >= tier.dailyLimit) {
     return res.status(429).json({ error: `Tageslimit erreicht (${tier.dailyLimit}/Tag für deine Follower-Stufe)` });
   }

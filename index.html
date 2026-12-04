@@ -420,12 +420,12 @@
       border-color: #ffffff;
     }
     .globe-pin.other-led {
-      border-color: rgba(56, 189, 248, 0.85);
-      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+      border-color: rgba(239, 68, 68, 0.9);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.55);
     }
     .globe-pin.other-led .pin-dot {
-      background: #38bdf8;
-      box-shadow: 0 0 10px #38bdf8, 0 0 20px #1d9bf0;
+      background: #ef4444;
+      box-shadow: 0 0 12px #ef4444, 0 0 24px #f43f5e;
     }
     .globe-pin.mine-led {
       border-color: rgba(0, 186, 124, 0.95);
@@ -2529,6 +2529,7 @@
           { ico: "⚔️", text: "City-Battle Tokio vs. New York läuft heiß!", time: "vor 18 Min" },
           { ico: "🛡️", text: "Datenschutz-Check: 10–20 m Schutzradius aktiv", time: "vor 1 Std" }
         ],
+        dailyUploadLog: { date: new Date().toISOString().slice(0, 10), count: 0 },
         userArchive: [] // Privates Profil-Archiv des Users (bleibt auch nach 24h Ablauf erhalten)
       };
 
@@ -2540,6 +2541,7 @@
           localStorage.setItem("globogram_auth", JSON.stringify({ loggedIn: state.auth.loggedIn, contact: state.auth.contact, channel: state.auth.channel, sessionToken: state.auth.sessionToken }));
           const metaArchive = state.userArchive.map(({ videoUrl, ...rest }) => rest);
           localStorage.setItem("globogram_archive_meta", JSON.stringify(metaArchive));
+          localStorage.setItem("globogram_daily_log", JSON.stringify(state.dailyUploadLog));
         } catch (e) {}
       }
 
@@ -2579,6 +2581,8 @@
           if (savedProf) { Object.assign(state.profile, JSON.parse(savedProf)); if (state.profile.followers === 1248) state.profile.followers = 0; if (state.profile.following === 184) state.profile.following = 0; }
           const savedAuth = localStorage.getItem("globogram_auth");
           if (savedAuth) Object.assign(state.auth, JSON.parse(savedAuth));
+          const savedDaily = localStorage.getItem("globogram_daily_log");
+          if (savedDaily) { const dl = JSON.parse(savedDaily); if (dl.date === new Date().toISOString().slice(0, 10)) state.dailyUploadLog = dl; }
           const savedMeta = localStorage.getItem("globogram_archive_meta");
           if (savedMeta) {
             const list = JSON.parse(savedMeta);
@@ -2778,8 +2782,18 @@
       }
 
       function getTodayPostCount() {
-        const start = new Date(); start.setHours(0, 0, 0, 0);
-        return state.userArchive.filter(i => i.createdAt >= start.getTime()).length;
+        const today = new Date().toISOString().slice(0, 10);
+        if (!state.dailyUploadLog || state.dailyUploadLog.date !== today) {
+          state.dailyUploadLog = { date: today, count: 0 };
+        }
+        return state.dailyUploadLog.count;
+      }
+      function incrementTodayPostCount() {
+        const today = new Date().toISOString().slice(0, 10);
+        if (!state.dailyUploadLog || state.dailyUploadLog.date !== today) {
+          state.dailyUploadLog = { date: today, count: 0 };
+        }
+        state.dailyUploadLog.count += 1;
       }
 
       function renderProfileArchive() {
@@ -2989,15 +3003,7 @@
           }
         }
 
-        CITIES.forEach(city => {
-          const cx = ((city.lng + 180) / 360) * w;
-          const cy = ((90 - city.lat) / 180) * h;
-          const cg = ctx.createRadialGradient(cx, cy, 1, cx, cy, 18);
-          cg.addColorStop(0, "rgba(0, 220, 150, 0.95)");
-          cg.addColorStop(1, "rgba(0, 220, 150, 0)");
-          ctx.fillStyle = cg;
-          ctx.beginPath(); ctx.arc(cx, cy, 18, 0, Math.PI * 2); ctx.fill();
-        });
+
         earthTexture.needsUpdate = true;
       }
 
@@ -3593,7 +3599,8 @@
       function renderShareCard() {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
         if (!city) return;
-        const post = city.posts[state.postIndexByCity[city.id] || 0] || { text: "Live aus dem Orbit!", ratio: "9:16" };
+        const archPost = state.activeArchiveId ? state.userArchive.find(a => a.id === state.activeArchiveId) : null;
+        const post = archPost || city.posts[state.postIndexByCity[city.id] || 0] || state.userArchive[0] || { text: "Live aus dem Orbit!", ratio: "9:16" };
         const note = document.getElementById("share-note-input").value.trim() || post.text;
         const c = document.createElement("canvas");
         c.width = 1080; c.height = 1920;
@@ -3699,9 +3706,15 @@
         const place = city ? `${city.name}, ${city.country}` : "Live-Globus";
         const note = document.getElementById("share-note-input").value.trim() || (post ? post.text : "Live auf GLØBØGRAM");
 
-        if (post && post.videoUrl) {
+        const previewVid = document.getElementById("share-preview-video");
+        const activeVideoUrl = (post && post.videoUrl)
+          || (previewVid && previewVid.getAttribute("src"))
+          || (state.activeArchiveId && (state.userArchive.find(a => a.id === state.activeArchiveId) || {}).videoUrl)
+          || (state.userArchive[0] && state.userArchive[0].videoUrl);
+
+        if (activeVideoUrl) {
           try {
-            const vRes = await fetch(post.videoUrl);
+            const vRes = await fetch(activeVideoUrl);
             const vBlob = await vRes.blob();
             const isMp4 = (vBlob.type || "").includes("mp4");
             const ext = isMp4 ? "mp4" : "webm";
@@ -3712,7 +3725,7 @@
               return;
             }
             const a = document.createElement("a");
-            a.href = post.videoUrl;
+            a.href = activeVideoUrl;
             a.download = `globogram-${city ? city.id : "live"}.${ext}`;
             a.click();
             showToast(`Video (.${ext}) heruntergeladen — jetzt direkt auf ${platform} posten`);
@@ -3899,6 +3912,7 @@
           expiresAt,
           videoUrl: recordedBlobUrl
         });
+        incrementTodayPostCount();
         if (window.__lastRecordedBlob) {
           saveVideoBlob(postId, window.__lastRecordedBlob);
           if (serverMode) {
