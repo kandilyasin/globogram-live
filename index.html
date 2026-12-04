@@ -10,6 +10,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     :root,
     :root[data-theme="dark"] {
@@ -430,6 +431,116 @@
       line-height: 1.35;
     }
     .tier-pro-card.active .tier-pro-perks { color: #cbd5e1; }
+
+    /* ULTRA-PREMIUM AUTH SHEET (APPLE / LINEAR / X STYLE) */
+    #modal-auth .modal-card {
+      max-width: 390px;
+      padding: 24px 20px 22px;
+      background: linear-gradient(165deg, rgba(16, 20, 30, 0.96), rgba(7, 9, 15, 0.98));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 26px;
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .auth-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-bottom: 14px;
+    }
+    .auth-seg-btn {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .auth-seg-btn.active {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+    .auth-ch-tabs {
+      display: flex;
+      gap: 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      margin-bottom: 14px;
+    }
+    .auth-ch-tab {
+      background: none;
+      border: none;
+      padding: 7px 2px;
+      color: #64748b;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+    }
+    .auth-ch-tab.active { color: #f8fafc; }
+    .auth-ch-tab.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: #ffffff;
+      border-radius: 999px;
+    }
+    .auth-field {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 11px 13px;
+      color: #f8fafc;
+      font-size: 13.5px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .auth-field:focus {
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(255, 255, 255, 0.07);
+    }
+    .auth-primary-cta {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: none;
+      background: #ffffff;
+      color: #030508;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .auth-primary-cta:active { transform: scale(0.985); }
+    .auth-primary-cta:disabled { opacity: 0.5; }
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 14px 0 12px;
+      color: #64748b;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .auth-divider::before, .auth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+    }
 
     /* 3D GLOBUS CANVAS */
     #globe-stage {
@@ -1939,8 +2050,10 @@
         <span class="welcome-pill">🛡️ 10–20 m Schutzradius</span>
         <span class="welcome-pill">⏳ 24h Ephemeral</span>
       </div>
-      <button class="btn-primary-full" id="btn-welcome-login" type="button" style="background:var(--ig-grad);margin-top:0;">🔐 Anmelden (E-Mail / Mobil)</button>
-      <button class="btn-primary-full" id="btn-welcome-register" type="button" style="margin-top:8px;">✨ Neues Konto registrieren</button>
+      <button class="btn-primary-full" id="btn-welcome-login" type="button" style="background:#ffffff;color:#030508;margin-top:0;">Anmelden</button>
+      <div id="g-btn-welcome" style="display:flex;justify-content:center;margin:8px 0 0;"></div>
+      <button class="btn-secondary-full" id="btn-welcome-google-fallback" type="button" style="margin-top:8px;display:flex;align-items:center;justify-content:center;gap:8px;background:#ffffff;color:#0f172a;border:none;font-weight:800;"><svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/></svg>Mit Google anmelden</button>
+      <button class="btn-primary-full" id="btn-welcome-register" type="button" style="margin-top:8px;">Konto erstellen</button>
       <button class="btn-secondary-full" id="btn-welcome-guest" type="button" style="margin-top:10px;background:transparent;border-color:transparent;color:#94a3b8;">Als Gast Globus ansehen ›</button>
     </div>
   </div>
@@ -2371,49 +2484,63 @@
     </div>
   </div>
 
-  <!-- MODAL: REGISTRIEREN, ANMELDEN & E-MAIL / MOBILNUMMER VERIFIZIERUNG -->
+  <!-- MODAL: PREMIUM AUTH SEITE -->
   <div class="modal-backdrop" id="modal-auth">
     <div class="modal-card">
-      <div class="modal-head">
-        <div class="modal-title">🔐 Konto · GLØBØGRAM</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+            <circle cx="32" cy="32" r="24" stroke="#ffffff" stroke-width="4" stroke-opacity="0.9"/>
+            <ellipse class="logo-orbit-ring" cx="32" cy="32" rx="28" ry="11" stroke="#38bdf8" stroke-width="2.5"/>
+            <polygon points="27,23 43,32 27,41" fill="#ffffff"/>
+          </svg>
+          <div>
+            <div style="font-size:16px;font-weight:900;letter-spacing:-0.02em;color:#ffffff;">GLØBØGRAM</div>
+            <div style="font-size:11px;color:#64748b;">Willkommen zurück</div>
+          </div>
+        </div>
         <button class="modal-close" data-close="modal-auth" type="button">✕</button>
       </div>
-      <div class="ratio-switch" style="margin-bottom:10px;">
-        <button class="ratio-btn active" id="auth-tab-login" type="button">Anmelden</button>
-        <button class="ratio-btn" id="auth-tab-register" type="button">Registrieren</button>
+
+      <div class="auth-seg">
+        <button class="auth-seg-btn active" id="auth-tab-login" type="button">Anmelden</button>
+        <button class="auth-seg-btn" id="auth-tab-register" type="button">Registrieren</button>
       </div>
-      <div class="ratio-switch" style="margin-bottom:10px;">
-        <button class="ratio-btn active" id="auth-ch-email" type="button">📧 E-Mail</button>
-        <button class="ratio-btn" id="auth-ch-phone" type="button">📱 Mobilnummer</button>
+
+      <div class="auth-ch-tabs">
+        <button class="auth-ch-tab active" id="auth-ch-email" type="button">E-Mail</button>
+        <button class="auth-ch-tab" id="auth-ch-phone" type="button">Mobilnummer</button>
       </div>
 
       <div id="auth-step-form">
         <div class="form-group" id="auth-name-wrap" style="display:none;">
-          <label class="form-label" for="auth-name-input">Name & Benutzername</label>
-          <input class="form-input" id="auth-name-input" type="text" maxlength="32" placeholder="z. B. Max Mustermann" />
+          <label class="form-label" for="auth-name-input">Name</label>
+          <input class="auth-field" id="auth-name-input" type="text" maxlength="32" placeholder="Dein Anzeigename" />
         </div>
         <div class="form-group">
           <label class="form-label" id="auth-contact-label" for="auth-contact-input">E-Mail-Adresse</label>
-          <input class="form-input" id="auth-contact-input" type="email" placeholder="name@beispiel.de" />
+          <input class="auth-field" id="auth-contact-input" type="email" placeholder="name@beispiel.de" />
         </div>
         <div class="form-group">
-          <label class="form-label" for="auth-pass-input">Passwort (oder leer lassen für Code-Login)</label>
-          <input class="form-input" id="auth-pass-input" type="password" placeholder="Mind. 6 Zeichen" />
+          <label class="form-label" for="auth-pass-input">Passwort <span style="color:#64748b;font-weight:500;">(optional für Code-Login)</span></label>
+          <input class="auth-field" id="auth-pass-input" type="password" placeholder="••••••••" />
         </div>
-        <div id="auth-error-msg" style="display:none;color:#f43f5e;font-size:11.5px;font-weight:700;margin-bottom:6px;"></div>
-        <button class="btn-primary-full" id="btn-auth-submit" type="button">Anmelden</button>
+        <div id="auth-error-msg" style="display:none;color:#f43f5e;font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
+        <button class="auth-primary-cta" id="btn-auth-submit" type="button">Anmelden</button>
+        <div class="auth-divider">oder</div>
+        <div id="g-btn-modal" style="display:flex;justify-content:center;"></div>
       </div>
 
       <div id="auth-step-verify" style="display:none;">
-        <div style="font-size:12px;color:var(--hud-cyan);margin-bottom:8px;" id="auth-verify-info">
+        <div style="font-size:12.5px;color:#cbd5e1;margin-bottom:12px;line-height:1.4;" id="auth-verify-info">
           6-stelliger Bestätigungscode wurde gesendet.
         </div>
         <div class="form-group">
-          <label class="form-label" for="auth-code-input">6-stelliger Bestätigungscode</label>
-          <input class="form-input" id="auth-code-input" type="text" maxlength="6" placeholder="123456" style="letter-spacing:0.25em;text-align:center;font-weight:900;font-size:16px;" />
+          <label class="form-label" for="auth-code-input">Bestätigungscode</label>
+          <input class="auth-field" id="auth-code-input" type="text" maxlength="6" placeholder="000000" style="letter-spacing:0.35em;text-align:center;font-weight:900;font-size:18px;" />
         </div>
-        <button class="btn-primary-full" id="btn-auth-verify" type="button" style="background:var(--live-green);">✓ Code prüfen & Einloggen</button>
-        <button class="btn-secondary-full" id="btn-auth-back" type="button" style="margin-top:6px;">‹ Zurück</button>
+        <button class="auth-primary-cta" id="btn-auth-verify" type="button">Bestätigen &amp; Fortfahren</button>
+        <button class="btn-secondary-full" id="btn-auth-back" type="button" style="margin-top:8px;">Zurück</button>
       </div>
     </div>
   </div>
@@ -2765,6 +2892,63 @@
         } catch (e) {}
       }
 
+      let googleClientIdCache = null;
+      function initGoogleSignIn(clientId) {
+        googleClientIdCache = clientId;
+        const tryInit = () => {
+          if (!window.google || !google.accounts || !google.accounts.id) {
+            setTimeout(tryInit, 300);
+            return;
+          }
+          google.accounts.id.initialize({
+            client_id: clientId,
+            callback: async resp => {
+              try {
+                const res = await apiFetch("/api/auth/google", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ idToken: resp.credential })
+                });
+                const data = await res.json();
+                if (!res.ok) { showToast("❌ " + (data.error || "Google-Login fehlgeschlagen")); return; }
+                state.auth.loggedIn = true;
+                state.auth.sessionToken = data.token;
+                state.auth.contact = data.user.contact;
+                state.auth.channel = "google";
+                state.profile.handle = data.user.handle;
+                state.profile.name = data.user.name;
+                state.profile.link = window.location.origin + "/" + data.user.handle;
+                if (data.user.picture && !state.profile.avatarImage) state.profile.avatarImage = data.user.picture;
+                saveAppState();
+                document.getElementById("welcome-gate").classList.add("hidden");
+                closeModal("modal-auth");
+                renderProfileArchive();
+                showToast(`Angemeldet über Google (${data.user.handle})`);
+              } catch (e) {
+                showToast("❌ Google-Anmeldung fehlgeschlagen");
+              }
+            }
+          });
+          const wBtn = document.getElementById("g-btn-welcome");
+          const mBtn = document.getElementById("g-btn-modal");
+          const fb = document.getElementById("btn-welcome-google-fallback");
+          if (wBtn) {
+            google.accounts.id.renderButton(wBtn, { theme: "outline", size: "large", width: 320, shape: "pill", text: "signin_with" });
+            if (fb) fb.style.display = "none";
+          }
+          if (mBtn) google.accounts.id.renderButton(mBtn, { theme: "outline", size: "large", width: 320, shape: "pill", text: "continue_with" });
+        };
+        tryInit();
+      }
+
+      document.getElementById("btn-welcome-google-fallback").addEventListener("click", () => {
+        if (!googleClientIdCache) {
+          showToast("GOOGLE_CLIENT_ID fehlt noch in Render → Environment");
+          return;
+        }
+        if (window.google && google.accounts && google.accounts.id) google.accounts.id.prompt();
+      });
+
       async function detectServer() {
         try {
           const r = await fetch("/api/health");
@@ -2772,6 +2956,7 @@
             const d = await r.json();
             if (d && d.ok) {
               serverMode = true;
+              if (d.googleClientId) initGoogleSignIn(d.googleClientId);
               await syncLiveServerData();
             }
           }

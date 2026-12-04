@@ -150,7 +150,7 @@ function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
 // AUTH: Registrieren (E-Mail oder Mobilnummer + Bestätigungscode)
 app.get("/api/health", (req, res) => {
   const mailer = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
-  res.json({ ok: true, mailerConfigured: mailer });
+  res.json({ ok: true, mailerConfigured: mailer, googleClientId: process.env.GOOGLE_CLIENT_ID ? process.env.GOOGLE_CLIENT_ID.trim() : null });
 });
 
 app.post("/api/auth/register", rateLimitAuth, async (req, res) => {
@@ -236,6 +236,46 @@ app.post("/api/auth/verify", (req, res) => {
 });
 
 // AUTH: Abmelden
+app.post("/api/auth/google", rateLimitAuth, async (req, res) => {
+  const { idToken = "" } = req.body || {};
+  if (!process.env.GOOGLE_CLIENT_ID) {
+    return res.status(503).json({ error: "GOOGLE_CLIENT_ID ist auf dem Server noch nicht gesetzt" });
+  }
+  if (!idToken) return res.status(400).json({ error: "Google Token fehlt" });
+  try {
+    const gRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    if (!gRes.ok) return res.status(401).json({ error: "Ungültiges Google-Token" });
+    const gData = await gRes.json();
+    if (gData.aud !== process.env.GOOGLE_CLIENT_ID.trim()) {
+      return res.status(401).json({ error: "Google Client-ID stimmt nicht überein" });
+    }
+    const email = String(gData.email || "").toLowerCase();
+    if (!email) return res.status(400).json({ error: "Keine Google-E-Mail erhalten" });
+
+    const db = loadDb();
+    let user = db.users[email];
+    if (!user) {
+      const name = String(gData.name || email.split("@")[0]).slice(0, 40);
+      const handle = "@" + name.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 18) || "@user_" + Date.now();
+      user = { contact: email, channel: "google", name, handle, passwordHash: null, verified: true, createdAt: Date.now() };
+      db.users[email] = user;
+      if (!db.profiles[handle]) {
+        db.profiles[handle] = {
+          handle, name, bio: "🌍 Neu bei GLØBØGRAM",
+          link: "https://globogram-live.onrender.com/" + handle,
+          avatar: "🛰️", avatarImage: gData.picture || null, followers: 0, following: 0
+        };
+      }
+    }
+    const token = crypto.randomBytes(32).toString("hex");
+    db.sessions[token] = { contact: email, handle: user.handle, createdAt: Date.now() };
+    saveDb(db);
+    res.json({ ok: true, token, user: { handle: user.handle, name: user.name, contact: email, picture: gData.picture || null } });
+  } catch (e) {
+    res.status(500).json({ error: "Google-Anmeldung fehlgeschlagen" });
+  }
+});
+
 app.post("/api/auth/logout", (req, res) => {
   const token = (req.headers.authorization || "").replace("Bearer ", "").trim();
   const db = loadDb();
