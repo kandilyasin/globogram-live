@@ -2171,11 +2171,15 @@
   <div class="modal-backdrop" id="modal-place">
     <div class="modal-card">
       <div class="modal-head">
-        <div class="modal-title">🔍 Land oder Stadt in 2D ansehen</div>
+        <div class="modal-title">🔍 Land oder Stadt wählen</div>
         <button class="modal-close" data-close="modal-place" type="button">✕</button>
       </div>
+      <div class="ratio-switch" style="margin-bottom:10px;">
+        <button class="ratio-btn active" id="place-mode-3d" type="button">🌍 In 3D anfliegen</button>
+        <button class="ratio-btn" id="place-mode-2d" type="button">🗺️ In 2D öffnen</button>
+      </div>
       <div class="form-group">
-        <input class="form-input" id="place-search-input" type="search" placeholder="Land oder Stadt suchen (z. B. Türkei, Germany, Berlin, Tokyo)…" />
+        <input class="form-input" id="place-search-input" type="search" placeholder="Land oder Stadt suchen (z. B. Turkey, Germany, Samsun)…" />
       </div>
       <div id="place-list" style="max-height:52dvh;overflow-y:auto;"></div>
     </div>
@@ -2390,6 +2394,7 @@
         globeStyle: "orbit",
         globeScope: "all",
         viewMode: "3d",
+        placeTargetMode: "3d",
         map2dFocus: null,
         recordRatio: "16:9",
         recordCategory: "Nachrichten",
@@ -4570,25 +4575,50 @@
       });
       document.getElementById("btn-back-3d").addEventListener("click", () => setViewMode("3d"));
 
+      function flyToCoords3D(lat, lng, zoomVal = 56) {
+        const v = latLngToVec3(lat, lng, 1).normalize();
+        targetRotY = Math.atan2(-v.x, v.z);
+        targetRotX = Math.asin(Math.max(-0.92, Math.min(0.92, v.y)));
+        flyActive = true; velX = 0; velY = 0;
+        setZoom(zoomVal);
+      }
+
+      document.getElementById("place-mode-3d").addEventListener("click", () => {
+        state.placeTargetMode = "3d";
+        document.getElementById("place-mode-3d").classList.add("active");
+        document.getElementById("place-mode-2d").classList.remove("active");
+        renderPlacePicker(document.getElementById("place-search-input").value);
+      });
+      document.getElementById("place-mode-2d").addEventListener("click", () => {
+        state.placeTargetMode = "2d";
+        document.getElementById("place-mode-2d").classList.add("active");
+        document.getElementById("place-mode-3d").classList.remove("active");
+        renderPlacePicker(document.getElementById("place-search-input").value);
+      });
+
       function renderPlacePicker(query = "") {
         const listEl = document.getElementById("place-list");
         listEl.innerHTML = "";
         const q = query.trim().toLowerCase();
+        const modeTag = state.placeTargetMode.toUpperCase();
 
-        // Active Cities first
         CITIES.filter(c => !q || c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)).forEach(city => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "country-pick-item";
-          btn.innerHTML = `<span>📍 ${city.name}, ${city.country}</span><span style="color:var(--live-green);font-size:11px;">${city.posts.length} Videos · 2D</span>`;
+          btn.innerHTML = `<span>📍 ${city.name}, ${city.country}</span><span style="color:var(--live-green);font-size:11px;">${city.posts.length} Videos · ${modeTag}</span>`;
           btn.addEventListener("click", () => {
             closeModal("modal-place");
-            setViewMode("2d", city, `2D · ${city.name}`);
+            if (state.placeTargetMode === "2d") {
+              setViewMode("2d", city, `2D · ${city.name}`);
+            } else {
+              setViewMode("3d");
+              flyToCity(city.id, false, true);
+            }
           });
           listEl.appendChild(btn);
         });
 
-        // All World Countries from TopoJSON
         if (state.worldTopo && typeof topojson !== "undefined") {
           const features = topojson.feature(state.worldTopo, state.worldTopo.objects.countries).features;
           features
@@ -4599,10 +4629,19 @@
               const btn = document.createElement("button");
               btn.type = "button";
               btn.className = "country-pick-item";
-              btn.innerHTML = `<span>🗺️ ${f.properties.name}</span><span style="color:var(--hud-cyan);font-size:11px;">2D-Ansicht ›</span>`;
+              btn.innerHTML = `<span>🌍 ${f.properties.name}</span><span style="color:var(--hud-cyan);font-size:11px;">${modeTag}-Ansicht ›</span>`;
               btn.addEventListener("click", () => {
                 closeModal("modal-place");
-                setViewMode("2d", f, `2D · ${f.properties.name}`);
+                if (state.placeTargetMode === "2d") {
+                  setViewMode("2d", f, `2D · ${f.properties.name}`);
+                } else {
+                  setViewMode("3d");
+                  const [lng, lat] = d3.geoCentroid(f);
+                  if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+                    flyToCoords3D(lat, lng, 54);
+                    showToast(`🌍 3D-Anflug: ${f.properties.name}`);
+                  }
+                }
               });
               listEl.appendChild(btn);
             });
