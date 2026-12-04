@@ -42,6 +42,26 @@ function createMailer() {
 }
 
 async function sendVerificationCode(channel, contact, code) {
+  if (channel === "email" && process.env.RESEND_API_KEY) {
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${process.env.RESEND_API_KEY.trim()}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: process.env.RESEND_FROM || "GLØBØGRAM <onboarding@resend.dev>",
+        to: [contact],
+        subject: "Dein GLØBØGRAM Bestätigungscode",
+        html: `<h2>GLØBØGRAM Verifizierung</h2><p>Dein 6-stelliger Bestätigungscode lautet:</p><h1 style="letter-spacing:4px;">${code}</h1><p>Der Code ist 10 Minuten gültig.</p>`
+      })
+    });
+    if (!r.ok) {
+      const errTxt = await r.text();
+      throw new Error("Resend API Fehler: " + errTxt);
+    }
+    return { delivered: true, via: "resend-https" };
+  }
   if (channel === "email") {
     const transporter = createMailer();
     if (transporter) {
