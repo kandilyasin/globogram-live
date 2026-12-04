@@ -140,7 +140,7 @@ app.get("/api/health", (req, res) => {
 
 app.post("/api/auth/register", async (req, res) => {
   const { name = "Orbital User", channel = "email", contact = "", password = "" } = req.body;
-  const cleanContact = String(contact).trim().toLowerCase();
+  const cleanContact = normalizeContact(channel, contact);
   if (!cleanContact) return res.status(400).json({ error: "E-Mail oder Mobilnummer erforderlich" });
 
   const db = loadDb();
@@ -174,10 +174,18 @@ app.post("/api/auth/register", async (req, res) => {
 // AUTH: Anmelden (Passwort-Check oder OTP-Code an E-Mail/Mobilnummer)
 app.post("/api/auth/login", async (req, res) => {
   const { channel = "email", contact = "", password = "" } = req.body;
-  const cleanContact = String(contact).trim().toLowerCase();
+  const cleanContact = normalizeContact(channel, contact);
   const db = loadDb();
   const user = db.users[cleanContact];
-  if (!user) return res.status(404).json({ error: "Konto nicht gefunden — bitte zuerst registrieren" });
+  if (!user) {
+    if (channel === "phone") {
+      const handle = "@user_" + cleanContact.slice(-4);
+      db.users[cleanContact] = { contact: cleanContact, channel: "phone", name: "Mobile User", handle, passwordHash: null, verified: false, createdAt: Date.now() };
+      if (!db.profiles[handle]) db.profiles[handle] = { handle, name: "Mobile User", bio: "🌍 Neu bei GLØBØGRAM", link: "https://globogram-live.onrender.com/" + handle, avatar: "🛰️", avatarImage: null, followers: 0, following: 0 };
+    } else {
+      return res.status(404).json({ error: "Konto nicht gefunden — bitte zuerst registrieren" });
+    }
+  }
 
   if (password && user.passwordHash && verifyPassword(password, user.passwordHash)) {
     const token = crypto.randomBytes(32).toString("hex");
@@ -196,7 +204,7 @@ app.post("/api/auth/login", async (req, res) => {
 // AUTH: 6-stelligen Code prüfen & Session-Token ausgeben
 app.post("/api/auth/verify", (req, res) => {
   const { contact = "", code = "" } = req.body;
-  const cleanContact = String(contact).trim().toLowerCase();
+  const cleanContact = normalizeContact(channel, contact);
   const db = loadDb();
   const pending = db.pendingCodes[cleanContact];
   if (!pending || pending.expiresAt < Date.now() || pending.code !== String(code).trim()) {
@@ -269,11 +277,16 @@ app.get("/api/pulse/top-views", (req, res) => {
 });
 
 function getFollowerTierServer(followers) {
-  if (followers >= 5000) return { level: 5, maxRecSec: 300, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
-  if (followers >= 1000) return { level: 4, maxRecSec: 180, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
-  if (followers >= 500) return { level: 3, maxRecSec: 30, dailyLimit: 10, canPhoto: true, liveMinutes: 0, canDownload: false, verified: false };
-  if (followers >= 55) return { level: 2, maxRecSec: 30, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
+  if (followers >= 5000) return { level: 4, maxRecSec: 300, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
+  if (followers >= 1000) return { level: 3, maxRecSec: 180, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
+  if (followers >= 500) return { level: 2, maxRecSec: 15, dailyLimit: 10, canPhoto: true, liveMinutes: 0, canDownload: false, verified: false };
   return { level: 1, maxRecSec: 15, dailyLimit: 3, canPhoto: false, liveMinutes: 0, canDownload: false, verified: false };
+}
+
+function normalizeContact(channel, contact) {
+  const raw = String(contact || "").trim();
+  if (channel === "phone") return raw.replace(/[\s()-]/g, "");
+  return raw.toLowerCase();
 }
 
 app.post("/api/videos", upload.single("video"), (req, res) => {
