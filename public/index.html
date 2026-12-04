@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>GLØBØGRAM — Live Globe HUD</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <meta name="theme-color" content="#030508" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
@@ -2285,6 +2288,25 @@
         } catch (e) {}
       }
 
+      let serverMode = false;
+      async function apiFetch(url, opts = {}) {
+        const headers = Object.assign({}, opts.headers || {});
+        if (state.auth && state.auth.sessionToken) {
+          headers["Authorization"] = "Bearer " + state.auth.sessionToken;
+        }
+        return fetch(url, Object.assign({}, opts, { headers }));
+      }
+
+      async function detectServer() {
+        try {
+          const r = await fetch("/api/health");
+          if (r.ok) {
+            const d = await r.json();
+            if (d && d.ok) serverMode = true;
+          }
+        } catch (e) { serverMode = false; }
+      }
+
       // DOM REFS
       const stageEl = document.getElementById("globe-stage");
       const pinsLayer = document.getElementById("pins-layer");
@@ -3272,7 +3294,21 @@
           expiresAt,
           videoUrl: recordedBlobUrl
         });
-        if (window.__lastRecordedBlob) saveVideoBlob(postId, window.__lastRecordedBlob);
+        if (window.__lastRecordedBlob) {
+          saveVideoBlob(postId, window.__lastRecordedBlob);
+          if (serverMode) {
+            const fd = new FormData();
+            fd.append("video", window.__lastRecordedBlob, `clip-${createdAt}.webm`);
+            fd.append("handle", state.profile.handle);
+            fd.append("ratio", state.recordRatio);
+            fd.append("text", text);
+            fd.append("lat", String(loc.lat));
+            fd.append("lng", String(loc.lng));
+            fd.append("city", "Mein Standort");
+            fd.append("country", `~${loc.offsetM} m Schutzradius`);
+            apiFetch("/api/videos", { method: "POST", body: fd }).catch(() => {});
+          }
+        }
         saveAppState();
 
         document.getElementById("post-text-input").value = "";
@@ -3777,15 +3813,48 @@
         }
       });
 
-      document.getElementById("btn-auth-submit").addEventListener("click", () => {
+      document.getElementById("btn-auth-submit").addEventListener("click", async () => {
         const contact = document.getElementById("auth-contact-input").value.trim();
         const nameVal = document.getElementById("auth-name-input").value.trim();
+        const password = document.getElementById("auth-pass-input").value;
         if (!contact) { showToast("Bitte E-Mail oder Mobilnummer eingeben"); return; }
         state.auth.contact = contact;
         if (state.auth.mode === "register" && nameVal) {
           state.profile.name = nameVal;
           state.profile.handle = "@" + nameVal.toLowerCase().replace(/[^a-z0-9]/g, "_").slice(0, 18);
         }
+
+        if (serverMode) {
+          try {
+            const ep = state.auth.mode === "register" ? "/api/auth/register" : "/api/auth/login";
+            const res = await apiFetch(ep, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: nameVal || state.profile.name, channel: state.auth.channel, contact, password })
+            });
+            const data = await res.json();
+            if (!res.ok) { showToast("❌ " + (data.error || "Fehler")); return; }
+            if (data.token && data.user) {
+              state.auth.loggedIn = true;
+              state.auth.sessionToken = data.token;
+              state.profile.handle = data.user.handle;
+              state.profile.name = data.user.name;
+              saveAppState();
+              document.getElementById("welcome-gate").classList.add("hidden");
+              closeModal("modal-auth");
+              renderProfileArchive();
+              addXp(25, `✓ Angemeldet als ${state.profile.handle}`);
+              return;
+            }
+            document.getElementById("auth-step-form").style.display = "none";
+            document.getElementById("auth-step-verify").style.display = "block";
+            document.getElementById("auth-verify-info").textContent = data.testCode
+              ? `SMTP noch nicht gesetzt — Testcode: ${data.testCode}`
+              : `Echter 6-stelliger Code wurde an ${contact} gesendet!`;
+            return;
+          } catch (e) {}
+        }
+
         const code = String(Math.floor(100000 + Math.random() * 900000));
         state.auth.pendingCode = code;
         document.getElementById("auth-step-form").style.display = "none";
@@ -3799,8 +3868,29 @@
         document.getElementById("auth-step-form").style.display = "block";
       });
 
-      document.getElementById("btn-auth-verify").addEventListener("click", () => {
+      document.getElementById("btn-auth-verify").addEventListener("click", async () => {
         const entered = document.getElementById("auth-code-input").value.trim();
+        if (serverMode) {
+          try {
+            const res = await apiFetch("/api/auth/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contact: state.auth.contact, code: entered })
+            });
+            const data = await res.json();
+            if (!res.ok) { showToast("❌ " + (data.error || "Falscher Code")); return; }
+            state.auth.loggedIn = true;
+            state.auth.sessionToken = data.token;
+            if (data.user) { state.profile.handle = data.user.handle; state.profile.name = data.user.name; }
+            document.getElementById("auth-code-input").value = "";
+            saveAppState();
+            document.getElementById("welcome-gate").classList.add("hidden");
+            closeModal("modal-auth");
+            renderProfileArchive();
+            addXp(25, `✓ Verifiziert als ${state.profile.handle}`);
+            return;
+          } catch (e) {}
+        }
         if (!entered || entered !== state.auth.pendingCode) {
           showToast("❌ Falscher Code — bitte prüfen");
           return;
@@ -3819,7 +3909,7 @@
       renderProfileArchive();
       renderStories();
       renderPulse();
-      restorePersistedData().then(() => {
+      detectServer().then(() => restorePersistedData()).then(() => {
         if (state.auth.loggedIn) document.getElementById("welcome-gate").classList.add("hidden");
       });
 
@@ -3844,5 +3934,6 @@
       animate();
     })();
   </script>
+  <script>if ("serviceWorker" in navigator) { window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {})); }</script>
 </body>
 </html>

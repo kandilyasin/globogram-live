@@ -111,6 +111,11 @@ function loadDb() {
 function saveDb(db) { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
 
 // AUTH: Registrieren (E-Mail oder Mobilnummer + Bestätigungscode)
+app.get("/api/health", (req, res) => {
+  const mailer = Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  res.json({ ok: true, mailerConfigured: mailer });
+});
+
 app.post("/api/auth/register", async (req, res) => {
   const { name = "Orbital User", channel = "email", contact = "", password = "" } = req.body;
   const cleanContact = String(contact).trim().toLowerCase();
@@ -137,7 +142,7 @@ app.post("/api/auth/register", async (req, res) => {
 
   try {
     const info = await sendVerificationCode(channel, cleanContact, code);
-    res.json({ ok: true, contact: cleanContact, delivery: info.via });
+    res.json({ ok: true, contact: cleanContact, delivery: info.via, ...(info.delivered ? {} : { testCode: code }) });
   } catch (err) {
     res.status(500).json({ error: "Code-Versand fehlgeschlagen: " + err.message });
   }
@@ -162,7 +167,7 @@ app.post("/api/auth/login", async (req, res) => {
   db.pendingCodes[cleanContact] = { code, expiresAt: Date.now() + 10 * 60000 };
   saveDb(db);
   const info = await sendVerificationCode(channel, cleanContact, code);
-  res.json({ ok: true, requiresCode: true, delivery: info.via });
+  res.json({ ok: true, requiresCode: true, delivery: info.via, ...(info.delivered ? {} : { testCode: code }) });
 });
 
 // AUTH: 6-stelligen Code prüfen & Session-Token ausgeben
@@ -318,6 +323,24 @@ app.put("/api/profile/:handle", (req, res) => {
   if (avatarImage !== undefined) prof.avatarImage = avatarImage;
   db.profiles[req.params.handle] = prof;
   saveDb(db); res.json({ profile: prof });
+});
+
+// Google Play Pflicht: Datenschutzerklärung & Konto-Löschung
+app.get("/privacy", (req, res) => {
+  res.type("html").send(`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GLØBØGRAM Datenschutz</title><style>body{font-family:sans-serif;max-width:680px;margin:40px auto;padding:0 16px;background:#030508;color:#f8fafc;line-height:1.6}h1{color:#38bdf8}</style></head><body><h1>GLØBØGRAM Datenschutzerklärung</h1><p><strong>Kamera & Mikrofon:</strong> Werden ausschließlich für direkte Live-Videoaufnahmen (max. 15 Sek.) genutzt.</p><p><strong>Standort (Datenschutz-Versatz):</strong> Es wird automatisch ein zufälliger 10–20-Meter-Schutzversatz berechnet; exakte GPS-Koordinaten werden nicht öffentlich gespeichert.</p><p><strong>24h-Löschung:</strong> Öffentliche Videos werden nach 24 Stunden vom Globus entfernt und bleiben nur im privaten Profil-Archiv sichtbar, bis du sie löschst.</p></body></html>`);
+});
+
+app.delete("/api/auth/account", (req, res) => {
+  const token = (req.headers.authorization || "").replace("Bearer ", "").trim();
+  const db = loadDb();
+  const sess = db.sessions[token];
+  if (!sess) return res.status(401).json({ error: "Nicht angemeldet" });
+  delete db.users[sess.contact];
+  delete db.profiles[sess.handle];
+  db.videos = db.videos.filter(v => v.handle !== sess.handle);
+  delete db.sessions[token];
+  saveDb(db);
+  res.json({ deletedAccount: true });
 });
 
 app.listen(PORT, () => console.log(`GLØBØGRAM Backend läuft auf http://localhost:${PORT}`));
