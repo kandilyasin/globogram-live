@@ -3203,8 +3203,10 @@
           recordedChunks = [];
           try {
             const mrOpts = { videoBitsPerSecond: 2500000 };
-            if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported("video/webm;codecs=vp8")) {
-              mrOpts.mimeType = "video/webm;codecs=vp8";
+            if (typeof MediaRecorder.isTypeSupported === "function") {
+              if (MediaRecorder.isTypeSupported("video/mp4;codecs=avc1")) mrOpts.mimeType = "video/mp4;codecs=avc1";
+              else if (MediaRecorder.isTypeSupported("video/mp4")) mrOpts.mimeType = "video/mp4";
+              else if (MediaRecorder.isTypeSupported("video/webm;codecs=vp8")) mrOpts.mimeType = "video/webm;codecs=vp8";
             }
             mediaRecorder = new MediaRecorder(camStream, mrOpts);
           } catch (e) {
@@ -3331,8 +3333,13 @@
         [240, 380, 520].forEach(r => { ctx.beginPath(); ctx.arc(540, 780, r, 0, Math.PI * 2); ctx.stroke(); });
 
         ctx.save(); ctx.beginPath(); ctx.roundRect(80, 310, 920, 600, 42); ctx.clip();
-        const liveVidEl = document.getElementById("share-preview-video");
-        if (post && post.videoUrl && liveVidEl && liveVidEl.readyState >= 2) {
+        const vidCandidates = [
+          document.getElementById("share-preview-video"),
+          document.getElementById("live-modal-video"),
+          document.getElementById("cam-recorded-video")
+        ];
+        const liveVidEl = vidCandidates.find(v => v && v.readyState >= 2 && v.videoWidth > 0);
+        if (post && post.videoUrl && liveVidEl) {
           ctx.drawImage(liveVidEl, 80, 310, 920, 600);
         } else {
           const miniCanvas = document.createElement("canvas"); miniCanvas.width = 460; miniCanvas.height = 300;
@@ -3373,7 +3380,10 @@
         const prevVid = document.getElementById("share-preview-video");
         if (post && post.videoUrl) {
           prevImg.style.display = "none";
-          prevVid.src = post.videoUrl;
+          if (prevVid.getAttribute("src") !== post.videoUrl) {
+            prevVid.src = post.videoUrl;
+            prevVid.onloadeddata = () => { try { renderShareCard(); } catch (e) {} };
+          }
           prevVid.style.display = "block";
         } else {
           prevVid.style.display = "none";
