@@ -2298,12 +2298,78 @@
         return fetch(url, Object.assign({}, opts, { headers }));
       }
 
+      async function syncLiveServerData() {
+        if (!serverMode) return;
+        // Alle Test-/Demo-Daten entfernen, nur echte Server-Videos anzeigen
+        CITIES.length = 0;
+        TRENDS.length = 0;
+        state.creators = [];
+        state.notifications = [];
+        pinEls.forEach(el => el.remove()); pinEls.clear();
+        previewEls.forEach(el => el.remove()); previewEls.clear();
+        clusterEls.forEach(el => el.remove()); clusterEls.clear();
+
+        try {
+          const r = await apiFetch("/api/globe/videos");
+          if (r.ok) {
+            const data = await r.json();
+            const byCity = new Map();
+            (data.videos || []).forEach(v => {
+              const key = `${v.city || "Live"}|${v.country || "Live"}`;
+              if (!byCity.has(key)) {
+                byCity.set(key, {
+                  id: "live-" + key.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  name: v.city || "Live-Standort",
+                  country: v.country || "Live",
+                  code: (v.city || "LV").slice(0, 3).toUpperCase(),
+                  lat: Number(v.lat),
+                  lng: Number(v.lng),
+                  tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Berlin",
+                  viewers: String(v.views || 1),
+                  scene: "tower",
+                  palette: ["#042f2e", "#00ba7c", "#38bdf8"],
+                  posts: []
+                });
+              }
+              byCity.get(key).posts.push({
+                id: v.id,
+                author: v.handle || "@user",
+                handle: v.handle || "@user",
+                ratio: v.ratio || "9:16",
+                text: v.text || "Live-Aufnahme",
+                views: v.views || 1,
+                likes: v.likes || 0,
+                commentsList: v.comments || [],
+                createdAt: v.createdAt,
+                expiresAt: v.expiresAt,
+                saved: false,
+                videoUrl: v.videoUrl
+              });
+            });
+            byCity.forEach(c => CITIES.push(c));
+            syncPinElements();
+            if (CITIES.length > 0) {
+              flyToCity(CITIES[0].id, false, false);
+            } else {
+              hudCityTitle.textContent = "Noch keine Live-Videos";
+              hudCitySub.textContent = "Tippe unten auf 🎥 Aufnehmen für dein erstes echtes Live-Video!";
+              hudCoords.textContent = "LIVE-SERVER BEREIT";
+            }
+            renderStories();
+            renderPulse();
+          }
+        } catch (e) {}
+      }
+
       async function detectServer() {
         try {
           const r = await fetch("/api/health");
           if (r.ok) {
             const d = await r.json();
-            if (d && d.ok) serverMode = true;
+            if (d && d.ok) {
+              serverMode = true;
+              await syncLiveServerData();
+            }
           }
         } catch (e) { serverMode = false; }
       }
@@ -2792,6 +2858,7 @@
 
       function updateSatHud() {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const postIdx = state.postIndexByCity[city.id] || 0;
         const post = city.posts[postIdx] || null;
         const altKm = Math.round(2400 - state.targetZoom * 21);
@@ -3109,6 +3176,7 @@
       // Pro Share Studio
       function renderShareCard() {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0] || { text: "Live aus dem Orbit!", ratio: "9:16" };
         const note = document.getElementById("share-note-input").value.trim() || post.text;
         const c = document.createElement("canvas");
@@ -3180,6 +3248,7 @@
       });
       document.getElementById("btn-copy-caption").addEventListener("click", () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const caption = `🌍 GLØBØGRAM 24H LIVE: ${city.name}, ${city.country} #GLOBOGRAM`;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(caption).then(() => showToast("📋 Caption kopiert!")).catch(() => {});
@@ -3187,6 +3256,7 @@
       });
       document.getElementById("btn-native-share").addEventListener("click", async () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         if (navigator.share) {
           try { await navigator.share({ title: `GLØBØGRAM · ${city.name}`, text: `🌍 24h Live-Video aus ${city.name}` }); addXp(20, "Highlight geteilt"); return; } catch (e) {}
         }
@@ -3197,6 +3267,7 @@
       // Live Modal
       function openLiveModal() {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0] || null;
         const vid = document.getElementById("live-modal-video");
         const cvs = document.getElementById("live-modal-canvas");
@@ -3226,6 +3297,7 @@
       }
       document.getElementById("btn-live-save").addEventListener("click", () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0];
         if (!post) return;
         post.saved = !post.saved;
@@ -3442,6 +3514,7 @@
         const txt = inp.value.trim();
         if (!txt) return;
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0];
         if (!post) return;
         post.commentsList = post.commentsList || [];
@@ -3453,6 +3526,7 @@
 
       document.getElementById("btn-live-like").addEventListener("click", () => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0];
         if (!post) return;
         post.likes = (post.likes || 0) + 1;
@@ -3461,6 +3535,7 @@
 
       document.getElementById("btn-live-follow").addEventListener("click", e => {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
         const post = city.posts[state.postIndexByCity[city.id] || 0];
         if (!post) return;
         let creator = state.creators.find(c => c.handle === post.handle);

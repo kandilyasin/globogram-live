@@ -124,11 +124,7 @@ function loadDb() {
         followers: 1248, following: 184, xp: 20
       }
     },
-    videos: [
-      { id: "p-ist-1", city: "Istanbul", country: "Türkei", handle: "@bosphorus_live", ratio: "16:9", lat: 41.0082, lng: 28.9784, text: "Fähren kreuzen den Bosporus bei goldenem Himmel.", views: 2900, likes: 385, comments: [], createdAt: now - 3 * 3600000, expiresAt: now + 21 * 3600000, isPublic: true, videoUrl: null },
-      { id: "p-sam-1", city: "Samsun", country: "Türkei", handle: "@atakum_live", ratio: "9:16", lat: 41.2903, lng: 36.3336, text: "Wellen am Atakum-Strand am Schwarzen Meer.", views: 1900, likes: 210, comments: [], createdAt: now - 2 * 3600000, expiresAt: now + 22 * 3600000, isPublic: true, videoUrl: null },
-      { id: "p-ayt-1", city: "Antalya", country: "Türkei", handle: "@kaleici_live", ratio: "9:16", lat: 36.8869, lng: 30.7033, text: "Altstadthafen Kaleiçi im warmen Abendlicht.", views: 3400, likes: 412, comments: [], createdAt: now - 1 * 3600000, expiresAt: now + 23 * 3600000, isPublic: true, videoUrl: null }
-    ]
+    videos: []
   };
   fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2));
   return initial;
@@ -257,7 +253,7 @@ app.get("/api/globe/videos", (req, res) => {
   pruneExpiredPublicVideos();
   const db = loadDb();
   const now = Date.now();
-  const active = db.videos.filter(v => v.isPublic && v.expiresAt > now);
+  const active = db.videos.filter(v => v.isPublic && v.expiresAt > now && v.videoUrl);
   res.json({ count: active.length, videos: active });
 });
 
@@ -265,7 +261,7 @@ app.get("/api/pulse/top-views", (req, res) => {
   pruneExpiredPublicVideos();
   const db = loadDb();
   const now = Date.now();
-  const ranked = db.videos.filter(v => v.isPublic && v.expiresAt > now).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 20);
+  const ranked = db.videos.filter(v => v.isPublic && v.expiresAt > now && v.videoUrl).sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 20);
   res.json({ videos: ranked });
 });
 
