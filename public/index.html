@@ -2302,6 +2302,7 @@
         shareTemplate: "neon",
         worldTopo: null,
         lastUserInteraction: 0,
+        cameraOpen: false,
         recordRatio: "16:9",
         recordCategory: "Nachrichten",
         recordMode: "video",
@@ -3150,7 +3151,7 @@
         try {
           if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
             camStream = await navigator.mediaDevices.getUserMedia({
-              video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+              video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
               audio: state.recordAudio
             });
             const track = camStream.getVideoTracks()[0];
@@ -3201,7 +3202,11 @@
           if (!camStream) { showToast("Kamera nicht bereit"); return; }
           recordedChunks = [];
           try {
-            mediaRecorder = new MediaRecorder(camStream);
+            const mrOpts = { videoBitsPerSecond: 2500000 };
+            if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported("video/webm;codecs=vp8")) {
+              mrOpts.mimeType = "video/webm;codecs=vp8";
+            }
+            mediaRecorder = new MediaRecorder(camStream, mrOpts);
           } catch (e) {
             showToast("Aufnahme nicht unterstützt");
             return;
@@ -3222,7 +3227,7 @@
           };
           const MAX_REC_SEC = getFollowerTier().maxRecSec;
           const fmtSec = sec => `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-          mediaRecorder.start(250);
+          mediaRecorder.start(1000);
           recSeconds = 0;
           recTimerEl.textContent = `00:00 / ${fmtSec(MAX_REC_SEC)}`;
           recPill.classList.add("active");
@@ -3284,6 +3289,7 @@
       document.getElementById("btn-refresh-gps").addEventListener("click", resolveMyPrivacyLocation);
 
       function openRecorderModal() {
+        state.cameraOpen = true;
         openModal("modal-post");
         resolveMyPrivacyLocation();
         startCameraStream();
@@ -3293,7 +3299,7 @@
       function openModal(id) { document.getElementById(id).classList.add("open"); }
       function closeModal(id) {
         document.getElementById(id).classList.remove("open");
-        if (id === "modal-post") stopCameraStream();
+        if (id === "modal-post") { state.cameraOpen = false; stopCameraStream(); }
       }
       document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
       document.querySelectorAll(".modal-backdrop").forEach(bd => bd.addEventListener("click", e => {
@@ -3894,6 +3900,7 @@
       const clock = new THREE.Clock();
       function animate() {
         requestAnimationFrame(animate);
+        if (state.cameraOpen) return;
         const t = clock.getElapsedTime();
 
         if (flyActive) {
