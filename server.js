@@ -153,7 +153,7 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true, mailerConfigured: mailer });
 });
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", rateLimitAuth, async (req, res) => {
   const { name = "Orbital User", channel = "email", contact = "", password = "" } = req.body;
   const cleanContact = normalizeContact(channel, contact);
   if (!cleanContact) return res.status(400).json({ error: "E-Mail oder Mobilnummer erforderlich" });
@@ -187,7 +187,7 @@ app.post("/api/auth/register", async (req, res) => {
 });
 
 // AUTH: Anmelden (Passwort-Check oder OTP-Code an E-Mail/Mobilnummer)
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", rateLimitAuth, async (req, res) => {
   const { channel = "email", contact = "", password = "" } = req.body;
   const cleanContact = normalizeContact(channel, contact);
   const db = loadDb();
@@ -291,6 +291,64 @@ app.get("/api/pulse/top-views", (req, res) => {
   res.json({ videos: ranked });
 });
 
+// Sicherheits- & Moderations-Helfer
+const authRateMap = new Map();
+function rateLimitAuth(req, res, next) {
+  const ip = req.ip || "unknown";
+  const now = Date.now();
+  const entry = authRateMap.get(ip) || { count: 0, resetAt: now + 10 * 60000 };
+  if (now > entry.resetAt) { entry.count = 0; entry.resetAt = now + 10 * 60000; }
+  entry.count += 1;
+  authRateMap.set(ip, entry);
+  if (entry.count > 10) return res.status(429).json({ error: "Zu viele Versuche — bitte 10 Minuten warten" });
+  next();
+}
+
+function requireAuth(req, res, next) {
+  const token = (req.headers.authorization || "").replace("Bearer ", "").trim();
+  if (!token) return res.status(401).json({ error: "Anmeldung erforderlich" });
+  const db = loadDb();
+  const sess = db.sessions[token];
+  if (!sess) return res.status(401).json({ error: "Ungültige oder abgelaufene Sitzung" });
+  req.auth = sess;
+  next();
+}
+
+const BLOCKED_TERMS = ["porn", "nude", "naked", "xxx", "sex", "nackt", "porno", "vodka", "whiskey", "alkohol", "alcohol", "beer", "bier", "schnaps"];
+function containsBlockedText(str) {
+  const low = String(str || "").toLowerCase();
+  return BLOCKED_TERMS.some(w => new RegExp(`\\b${w}\\b`, "i").test(low));
+}
+
+async function moderateFrameWithSightengine(thumbnailBase64) {
+  if (!process.env.SIGHTENGINE_USER || !process.env.SIGHTENGINE_SECRET || !thumbnailBase64) {
+    return { allowed: true };
+  }
+  try {
+    const cleanB64 = thumbnailBase64.replace(/^data:image\/\w+;base64,/, "");
+    const buf = Buffer.from(cleanB64, "base64");
+    const fd = new FormData();
+    fd.append("media", new Blob([buf], { type: "image/jpeg" }), "frame.jpg");
+    fd.append("models", "nudity-2.1,alcohol,wad");
+    fd.append("api_user", process.env.SIGHTENGINE_USER.trim());
+    fd.append("api_secret", process.env.SIGHTENGINE_SECRET.trim());
+
+    const r = await fetch("https://api.sightengine.com/1.0/check.json", { method: "POST", body: fd });
+    if (!r.ok) return { allowed: true };
+    const data = await r.json();
+    const nudity = data.nudity || {};
+    const sexualScore = Math.max(nudity.sexual_activity || 0, nudity.sexual_display || 0, nudity.erotica || 0);
+    const alcoholScore = data.alcohol || 0;
+    const weaponScore = data.weapon || 0;
+    if (sexualScore > 0.65 || alcoholScore > 0.7 || weaponScore > 0.75) {
+      return { allowed: false, reason: "Inhalt blockiert (Nacktheit, sexuelle Inhalte oder Alkohol erkannt)" };
+    }
+  } catch (e) {
+    console.error("Moderation check warning:", e.message);
+  }
+  return { allowed: true };
+}
+
 function getFollowerTierServer(followers) {
   if (followers >= 5000) return { level: 4, maxRecSec: 300, dailyLimit: 50, canPhoto: true, liveMinutes: 60, canDownload: true, verified: true };
   if (followers >= 1000) return { level: 3, maxRecSec: 180, dailyLimit: 20, canPhoto: true, liveMinutes: 30, canDownload: false, verified: false };
@@ -304,8 +362,17 @@ function normalizeContact(channel, contact) {
   return raw.toLowerCase();
 }
 
-app.post("/api/videos", upload.single("video"), (req, res) => {
-  const { handle = "@orbital_scout", ratio = "16:9", category = "Allgemein", mediaType = "video", meetingTitle = "", text = "", lat, lng, city = "Mein Standort", country = "Live" } = req.body;
+app.post("/api/videos", upload.single("video"), async (req, res) => {
+  const { handle = "@orbital_scout", ratio = "16:9", category = "Allgemein", mediaType = "video", meetingTitle = "", text = "", thumbnail = "", lat, lng, city = "Mein Standort", country = "Live" } = req.body;
+  if (containsBlockedText(text) || containsBlockedText(meetingTitle)) {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(403).json({ error: "Beschreibung verstößt gegen unsere Richtlinien" });
+  }
+  const mod = await moderateFrameWithSightengine(thumbnail);
+  if (!mod.allowed) {
+    if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+    return res.status(403).json({ error: mod.reason });
+  }
   if (!["16:9", "9:16"].includes(ratio)) return res.status(400).json({ error: "Nur 16:9 oder 9:16 erlaubt" });
   const numLat = parseFloat(lat), numLng = parseFloat(lng);
   if (Number.isNaN(numLat) || Number.isNaN(numLng)) return res.status(400).json({ error: "Gültiger Standort erforderlich" });
@@ -374,6 +441,7 @@ app.post("/api/videos/:id/comments", (req, res) => {
   if (!v) return res.status(404).json({ error: "Nicht gefunden" });
   const { user = "@orbital_scout", text = "" } = req.body;
   if (!text.trim()) return res.status(400).json({ error: "Leerer Kommentar" });
+  if (containsBlockedText(text)) return res.status(403).json({ error: "Kommentar blockiert" });
   v.comments = v.comments || [];
   v.comments.push({ user, text: text.trim().slice(0, 120), createdAt: Date.now() });
   saveDb(db); res.json({ comments: v.comments });
@@ -385,10 +453,24 @@ app.get("/api/profile/:handle/archive", (req, res) => {
   res.json({ archive: db.videos.filter(v => v.handle === req.params.handle) });
 });
 
-app.delete("/api/videos/:id", (req, res) => {
+app.post("/api/videos/:id/report", (req, res) => {
+  const db = loadDb();
+  const v = db.videos.find(x => x.id === req.params.id);
+  if (!v) return res.status(404).json({ error: "Nicht gefunden" });
+  const actor = String((req.body && req.body.user) || req.ip || "guest").trim();
+  v.reportedBy = Array.isArray(v.reportedBy) ? v.reportedBy : [];
+  if (!v.reportedBy.includes(actor)) v.reportedBy.push(actor);
+  v.reports = v.reportedBy.length;
+  if (v.reports >= 3) v.isPublic = false;
+  saveDb(db);
+  res.json({ ok: true, reports: v.reports, hidden: !v.isPublic });
+});
+
+app.delete("/api/videos/:id", requireAuth, (req, res) => {
   const db = loadDb();
   const idx = db.videos.findIndex(v => v.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Nicht gefunden" });
+  if (db.videos[idx].handle !== req.auth.handle) return res.status(403).json({ error: "Nur eigene Videos löschbar" });
   const [removed] = db.videos.splice(idx, 1);
   if (removed.videoUrl) {
     const fPath = path.join(__dirname, removed.videoUrl);
@@ -404,7 +486,8 @@ app.get("/api/profile/:handle", (req, res) => {
   res.json({ profile: prof });
 });
 
-app.put("/api/profile/:handle", (req, res) => {
+app.put("/api/profile/:handle", requireAuth, (req, res) => {
+  if (req.params.handle !== req.auth.handle) return res.status(403).json({ error: "Nur eigenes Profil bearbeitbar" });
   const db = loadDb();
   const prof = db.profiles[req.params.handle] || { handle: req.params.handle, followers: 0, following: 0 };
   const { name, bio, link, avatar, avatarImage } = req.body;

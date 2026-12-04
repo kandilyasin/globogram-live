@@ -2324,6 +2324,7 @@
         <button class="hud-chip-btn" id="btn-live-like" type="button" style="flex:1;justify-content:center;">❤️ Like</button>
         <button class="hud-chip-btn primary" id="btn-live-save" type="button" style="flex:1;justify-content:center;">🔖 Merken</button>
         <button class="hud-chip-btn ig-btn" id="btn-live-to-share" type="button" style="flex:1;justify-content:center;">📸 Teilen</button>
+        <button class="hud-chip-btn" id="btn-live-report" type="button" title="Video melden" style="color:#f59e0b;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg></button>
         <button class="hud-chip-btn" id="btn-live-download" type="button" title="Video herunterladen (ab 5.000 Follower)">⬇</button>
         <button class="hud-chip-btn" id="btn-live-delete" type="button" style="display:none;color:#f43f5e;border-color:rgba(244,63,94,0.4);">🗑️</button>
       </div>
@@ -3899,6 +3900,27 @@
       document.getElementById("mode-btn-photo").addEventListener("click", () => setRecordMode("photo"));
       document.getElementById("mode-btn-live").addEventListener("click", () => setRecordMode("live"));
 
+      document.getElementById("btn-live-report").addEventListener("click", async () => {
+        const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
+        if (!city) return;
+        const post = city.posts[state.postIndexByCity[city.id] || 0];
+        if (!post) return;
+        if (serverMode) {
+          try {
+            await apiFetch(`/api/videos/${encodeURIComponent(post.id)}/report`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ user: state.profile.handle })
+            });
+          } catch (e) {}
+        }
+        city.posts = city.posts.filter(p => p.id !== post.id);
+        closeModal("modal-live");
+        renderStories();
+        renderPulse();
+        showToast("Video gemeldet und für dich ausgeblendet");
+      });
+
       document.getElementById("btn-live-download").addEventListener("click", () => {
         const tier = getFollowerTier();
         if (!tier.canDownload) {
@@ -4013,7 +4035,23 @@
             fd.append("lng", String(loc.lng));
             fd.append("city", "Mein Standort");
             fd.append("country", `~${loc.offsetM} m Schutzradius`);
-            apiFetch("/api/videos", { method: "POST", body: fd }).catch(() => {});
+            try {
+              const tc = document.createElement("canvas");
+              tc.width = 320; tc.height = 180;
+              const srcEl = camRecorded.readyState >= 2 ? camRecorded : camPreview;
+              tc.getContext("2d").drawImage(srcEl, 0, 0, 320, 180);
+              fd.append("thumbnail", tc.toDataURL("image/jpeg", 0.7));
+            } catch (e) {}
+            apiFetch("/api/videos", { method: "POST", body: fd }).then(async r => {
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok) {
+                showToast("❌ " + (d.error || "Upload blockiert"));
+                myCity.posts = myCity.posts.filter(p => p.id !== postId);
+                renderStories();
+                return;
+              }
+              if (d && d.video) { newPost.id = d.video.id; newPost.serverUrl = d.video.videoUrl; }
+            }).catch(() => {});
           }
         }
         saveAppState();
