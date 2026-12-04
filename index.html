@@ -3702,41 +3702,64 @@
       });
       async function shareActualVideo(platform) {
         const city = CITIES.find(c => c.id === state.lockedCityId) || CITIES[0];
-        const post = city && city.posts[state.postIndexByCity[city.id] || 0];
+        const archItem = state.activeArchiveId ? state.userArchive.find(a => a.id === state.activeArchiveId) : null;
+        const post = archItem || (city && city.posts[state.postIndexByCity[city.id] || 0]) || state.userArchive[0];
         const place = city ? `${city.name}, ${city.country}` : "Live-Globus";
         const note = document.getElementById("share-note-input").value.trim() || (post ? post.text : "Live auf GLØBØGRAM");
 
         const previewVid = document.getElementById("share-preview-video");
-        const activeVideoUrl = (post && post.videoUrl)
-          || (previewVid && previewVid.getAttribute("src"))
-          || (state.activeArchiveId && (state.userArchive.find(a => a.id === state.activeArchiveId) || {}).videoUrl)
-          || (state.userArchive[0] && state.userArchive[0].videoUrl);
+        const activeVideoUrl = (post && post.videoUrl) || (previewVid && previewVid.getAttribute("src"));
+        let vBlob = (post && post.videoBlob) || window.__lastRecordedBlob || null;
 
-        if (activeVideoUrl) {
+        if (!vBlob && activeVideoUrl) {
           try {
             const vRes = await fetch(activeVideoUrl);
-            const vBlob = await vRes.blob();
-            const isMp4 = (vBlob.type || "").includes("mp4");
-            const ext = isMp4 ? "mp4" : "webm";
-            const vFile = new File([vBlob], `globogram-${city ? city.id : "live"}.${ext}`, { type: vBlob.type || "video/webm" });
-            if (navigator.canShare && navigator.canShare({ files: [vFile] })) {
-              await navigator.share({ files: [vFile], title: `GLØBØGRAM · ${place}`, text: `${note} #GLOBOGRAM` });
-              showToast(`Video an ${platform} übergeben`);
-              return;
+            vBlob = await vRes.blob();
+          } catch (e) {}
+        }
+
+        if (vBlob) {
+          const isMp4 = (vBlob.type || "").includes("mp4");
+          const ext = isMp4 ? "mp4" : "webm";
+          const mime = isMp4 ? "video/mp4" : (vBlob.type || "video/webm");
+          const vFile = new File([vBlob], `globogram-${city ? city.id : "live"}.${ext}`, { type: mime });
+          if (navigator.share) {
+            try {
+              if (!navigator.canShare || navigator.canShare({ files: [vFile] })) {
+                await navigator.share({
+                  files: [vFile],
+                  title: `GLØBØGRAM · ${place}`,
+                  text: `${note} #GLOBOGRAM`
+                });
+                showToast(`Video an ${platform}-App übergeben`);
+                return;
+              }
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
             }
+          }
+          if (activeVideoUrl) {
             const a = document.createElement("a");
             a.href = activeVideoUrl;
             a.download = `globogram-${city ? city.id : "live"}.${ext}`;
             a.click();
-            showToast(`Video (.${ext}) heruntergeladen — jetzt direkt auf ${platform} posten`);
+          }
+          if (platform === "X" && post && post.id) {
+            const shareUrl = `${window.location.origin}/v/${encodeURIComponent(post.id)}`;
+            const tweetText = `GLØBØGRAM 24H LIVE · ${place}: ${note} #GLOBOGRAM`;
+            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`, "_blank", "noopener,noreferrer");
             return;
-          } catch (err) {}
+          }
+          showToast(`Video (.${ext}) gespeichert — jetzt direkt in ${platform} auswählen`);
+          return;
         }
+
         if (platform === "X") {
+          const shareUrl = (post && post.id && serverMode) ? `${window.location.origin}/v/${encodeURIComponent(post.id)}` : window.location.origin;
           const tweetText = `GLØBØGRAM 24H LIVE · ${place}: ${note} #GLOBOGRAM`;
-          window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(window.location.origin)}`, "_blank", "noopener,noreferrer");
+          window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText)}&url=${encodeURIComponent(shareUrl)}`, "_blank", "noopener,noreferrer");
         } else {
-          showToast("Bitte zuerst ein Video aufnehmen, um es direkt zu teilen");
+          showToast("Kein Video im Studio geladen — bitte Clip im Profil oder Globus öffnen");
         }
       }
       document.getElementById("btn-share-ig").addEventListener("click", () => shareActualVideo("Instagram"));

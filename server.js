@@ -435,4 +435,24 @@ app.delete("/api/auth/account", (req, res) => {
   res.json({ deletedAccount: true });
 });
 
+app.get("/v/:id", (req, res) => {
+  const db = loadDb();
+  const v = db.videos.find(x => x.id === req.params.id);
+  if (!v) return res.status(404).send("Video nicht gefunden oder abgelaufen");
+  const baseUrl = `${req.protocol}://${req.get("host")}`;
+  const videoAbs = v.videoUrl ? `${baseUrl}${v.videoUrl}` : "";
+  res.type("html").send(`<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GLØBØGRAM · ${v.city}</title>
+  <meta property="og:type" content="video.other" />
+  <meta property="og:title" content="GLØBØGRAM 24H LIVE · ${v.city}" />
+  <meta property="og:description" content="${(v.text || "").replace(/"/g, "&quot;")}" />
+  ${videoAbs ? `<meta property="og:video" content="${videoAbs}" /><meta property="og:video:secure_url" content="${videoAbs}" /><meta property="og:video:type" content="video/mp4" />` : ""}
+  <meta name="twitter:card" content="player" />
+  <meta name="twitter:title" content="GLØBØGRAM 24H LIVE · ${v.city}" />
+  <meta name="twitter:description" content="${(v.text || "").replace(/"/g, "&quot;")}" />
+  ${videoAbs ? `<meta name="twitter:player" content="${baseUrl}/v/${v.id}" /><meta name="twitter:player:width" content="720" /><meta name="twitter:player:height" content="1280" />` : ""}
+  <style>body{margin:0;background:#030508;color:#f8fafc;font-family:sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:16px;text-align:center}video{max-width:100%;max-height:72vh;border-radius:16px;background:#000}a{margin-top:14px;color:#38bdf8;font-weight:700;text-decoration:none}</style>
+  </head><body><h2>GLØBØGRAM · ${v.city}</h2><p>${v.text || ""}</p>${videoAbs ? `<video src="${videoAbs}" controls autoplay playsinline loop></video>` : ""}<a href="/">Zurück zum 3D-Globus ›</a></body></html>`);
+});
+
 app.listen(PORT, () => console.log(`GLØBØGRAM Backend läuft auf http://localhost:${PORT}`));
