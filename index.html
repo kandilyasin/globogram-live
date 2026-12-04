@@ -247,6 +247,66 @@
       display: block;
     }
 
+    /* PREMIUM MINIMALIST DESIGN + 2D MAP VIEW */
+    :root, :root[data-theme="dark"] {
+      --bg-surface: rgba(12, 15, 22, 0.78);
+      --border: rgba(255, 255, 255, 0.1);
+    }
+    #ig-header {
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+    }
+    #map-2d-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      background: #050a14;
+      display: none;
+    }
+    #map-2d-stage.active { display: block; }
+    #map-2d-stage svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #map-2d-stage svg:active { cursor: grabbing; }
+    .map2d-badge {
+      position: fixed;
+      top: calc(128px + var(--safe-top));
+      left: 14px;
+      z-index: 21;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .map2d-badge.active { display: inline-flex; }
+    .country-pick-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-pill);
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      width: 100%;
+      text-align: left;
+    }
+    .country-pick-item:hover { border-color: var(--hud-cyan); }
+
     /* 3D GLOBUS CANVAS */
     #globe-stage {
       position: fixed;
@@ -1764,6 +1824,13 @@
   <!-- 3D GLOBE STAGE -->
   <div id="globe-stage"></div>
 
+  <!-- 2D VECTOR MAP STAGE (FÜR LAND / STADT ÜBERBLICK) -->
+  <div id="map-2d-stage"><svg id="map-2d-svg"></svg></div>
+  <div class="map2d-badge" id="map2d-badge">
+    <span id="map2d-label">2D-Kartenansicht</span>
+    <button class="pin-prev-step" id="btn-back-3d" type="button">3D Globus</button>
+  </div>
+
   <!-- ORBITAL SAT-OPTICS OVERLAY -->
   <div id="orbital-hud-overlay">
     <div class="orbital-frame">
@@ -1802,9 +1869,12 @@
         <span class="live-badge">24H LIVE</span>
       </div>
       <div class="ig-controls-pill">
-        <button class="header-pill-btn active" id="btn-optics" type="button">⌖ Optik</button>
-        <button class="header-pill-btn" id="btn-activity" type="button">🔔 Aktivität</button>
-        <button class="header-pill-btn" id="btn-theme" type="button">🌙 Dunkel</button>
+        <button class="header-pill-btn" id="btn-pick-place" type="button" title="Land oder Stadt in 2D ansehen">🔍 Ort</button>
+        <button class="header-pill-btn" id="btn-toggle-2d" type="button" title="Zwischen 3D-Globus und 2D-Karte wechseln">2D</button>
+        <button class="header-pill-btn" id="btn-globe-style" type="button" title="Atlas mit Ländernamen">🗺️</button>
+        <button class="header-pill-btn" id="btn-globe-scope" type="button" title="Alle User oder nur Gefolgte">👥</button>
+        <button class="header-pill-btn active" id="btn-optics" type="button" title="Sat-Optik">⌖</button>
+        <button class="header-pill-btn" id="btn-theme" type="button" title="Design">🌙</button>
       </div>
     </div>
     <div class="stories-strip" id="stories-strip"></div>
@@ -1888,8 +1958,8 @@
           <button class="switch-pill" id="toggle-datasaver" type="button">AUS</button>
         </div>
         <div class="menu-toggle-row">
-          <span>⏳ 24h Auto-Löschung (Globus)</span>
-          <span style="color:var(--hud-cyan);font-size:10.5px;">STANDARD</span>
+          <span>⏳ Archiv nach 24h auch im Profil löschen</span>
+          <button class="switch-pill" id="toggle-arch-autodel" type="button">AUS</button>
         </div>
         <div class="menu-toggle-row">
           <span id="auth-status-label">🔑 Gast-Modus</span>
@@ -2094,6 +2164,20 @@
         <button class="hud-chip-btn" id="btn-live-download" type="button" title="Video herunterladen (ab 5.000 Follower)">⬇</button>
         <button class="hud-chip-btn" id="btn-live-delete" type="button" style="display:none;color:#f43f5e;border-color:rgba(244,63,94,0.4);">🗑️</button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LAND ODER STADT WÄHLEN (FÜR 2D-ÜBERBLICK) -->
+  <div class="modal-backdrop" id="modal-place">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title">🔍 Land oder Stadt in 2D ansehen</div>
+        <button class="modal-close" data-close="modal-place" type="button">✕</button>
+      </div>
+      <div class="form-group">
+        <input class="form-input" id="place-search-input" type="search" placeholder="Land oder Stadt suchen (z. B. Türkei, Germany, Berlin, Tokyo)…" />
+      </div>
+      <div id="place-list" style="max-height:52dvh;overflow-y:auto;"></div>
     </div>
   </div>
 
@@ -2303,6 +2387,10 @@
         worldTopo: null,
         lastUserInteraction: 0,
         cameraOpen: false,
+        globeStyle: "orbit",
+        globeScope: "all",
+        viewMode: "3d",
+        map2dFocus: null,
         recordRatio: "16:9",
         recordCategory: "Nachrichten",
         recordMode: "video",
@@ -2322,7 +2410,8 @@
           followers: 0,
           following: 0,
           notifOn: true,
-          dataSaver: false
+          dataSaver: false,
+          autoDeleteArchive24h: false
         },
         creators: [
           { handle: "@lina_berlin", name: "Lina K.", city: "Berlin", followed: true },
@@ -2555,6 +2644,11 @@
       function pruneExpiredPosts() {
         const now = Date.now();
         let removed = false;
+        if (state.profile.autoDeleteArchive24h) {
+          const prevLen = state.userArchive.length;
+          state.userArchive = state.userArchive.filter(i => i.expiresAt > now);
+          if (state.userArchive.length !== prevLen) saveAppState();
+        }
         CITIES.forEach(city => {
           const before = city.posts.length;
           city.posts = city.posts.filter(p => p.expiresAt > now);
@@ -2700,8 +2794,8 @@
       scene.add(globeGroup);
 
       const earthCanvas = document.createElement("canvas");
-      earthCanvas.width = 2048;
-      earthCanvas.height = 1024;
+      earthCanvas.width = 4096;
+      earthCanvas.height = 2048;
       const earthTexture = new THREE.CanvasTexture(earthCanvas);
       earthTexture.anisotropy = renderer.capabilities.getMaxAnisotropy ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1;
 
@@ -2709,10 +2803,13 @@
         const w = earthCanvas.width;
         const h = earthCanvas.height;
         const ctx = earthCanvas.getContext("2d");
-        const isLight = state.theme === "light";
+        const isAtlas = state.globeStyle === "atlas";
+        const isLight = state.theme === "light" || isAtlas;
 
         const oceanGrad = ctx.createLinearGradient(0, 0, 0, h);
-        if (isLight) {
+        if (isAtlas) {
+          oceanGrad.addColorStop(0, "#bae6fd"); oceanGrad.addColorStop(0.5, "#93c5fd"); oceanGrad.addColorStop(1, "#bae6fd");
+        } else if (isLight) {
           oceanGrad.addColorStop(0, "#cfe4f7"); oceanGrad.addColorStop(0.5, "#dbeafe"); oceanGrad.addColorStop(1, "#c7ddf3");
         } else {
           oceanGrad.addColorStop(0, "#061529"); oceanGrad.addColorStop(0.5, "#040d1d"); oceanGrad.addColorStop(1, "#061426");
@@ -2720,8 +2817,8 @@
         ctx.fillStyle = oceanGrad;
         ctx.fillRect(0, 0, w, h);
 
-        ctx.strokeStyle = isLight ? "rgba(2, 132, 199, 0.12)" : "rgba(56, 189, 248, 0.11)";
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = isAtlas ? "rgba(2, 132, 199, 0.15)" : (isLight ? "rgba(2, 132, 199, 0.12)" : "rgba(56, 189, 248, 0.11)");
+        ctx.lineWidth = 1.5;
         for (let lon = -180; lon <= 180; lon += 15) {
           const x = ((lon + 180) / 360) * w;
           ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
@@ -2736,19 +2833,49 @@
           const path = d3.geoPath(projection, ctx);
 
           const countries = topojson.feature(state.worldTopo, state.worldTopo.objects.countries);
-          ctx.beginPath(); path(countries);
-          ctx.fillStyle = isLight ? "#f1f5f9" : "#10283e";
-          ctx.fill();
+          if (isAtlas) {
+            countries.features.forEach((f, idx) => {
+              ctx.beginPath(); path(f);
+              const greens = ["#d9f99d", "#bbf7d0", "#ecfccb", "#dcfce7", "#fef3c7"];
+              ctx.fillStyle = greens[idx % greens.length];
+              ctx.fill();
+            });
+          } else {
+            ctx.beginPath(); path(countries);
+            ctx.fillStyle = isLight ? "#f1f5f9" : "#10283e";
+            ctx.fill();
+          }
 
           const coasts = topojson.mesh(state.worldTopo, state.worldTopo.objects.countries, (a, b) => a === b);
           ctx.beginPath(); path(coasts);
-          ctx.strokeStyle = isLight ? "#0284c7" : "#38bdf8";
-          ctx.lineWidth = 1.6; ctx.stroke();
+          ctx.strokeStyle = isAtlas ? "#0284c7" : (isLight ? "#0284c7" : "#38bdf8");
+          ctx.lineWidth = isAtlas ? 2.4 : 2.0; ctx.stroke();
 
           const borders = topojson.mesh(state.worldTopo, state.worldTopo.objects.countries, (a, b) => a !== b);
           ctx.beginPath(); path(borders);
-          ctx.strokeStyle = isLight ? "rgba(15, 23, 42, 0.28)" : "rgba(56, 189, 248, 0.35)";
-          ctx.lineWidth = 0.9; ctx.stroke();
+          ctx.strokeStyle = isAtlas ? "rgba(15, 23, 42, 0.4)" : (isLight ? "rgba(15, 23, 42, 0.28)" : "rgba(56, 189, 248, 0.35)");
+          ctx.lineWidth = 1.4; ctx.stroke();
+
+          if (isAtlas) {
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            countries.features.forEach(f => {
+              const name = f.properties && f.properties.name;
+              if (!name) return;
+              const area = path.area(f);
+              if (area < 180) return;
+              const [cx, cy] = path.centroid(f);
+              if (Number.isNaN(cx) || Number.isNaN(cy)) return;
+              const fontSize = area > 12000 ? 28 : area > 2500 ? 20 : 14;
+              ctx.font = `800 ${fontSize}px sans-serif`;
+              ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+              ctx.strokeStyle = "rgba(15, 23, 42, 0.82)";
+              ctx.lineWidth = 4;
+              ctx.strokeText(name, cx, cy);
+              ctx.fillStyle = "#0f172a";
+              ctx.fillText(name, cx, cy);
+            });
+          }
         }
 
         CITIES.forEach(city => {
@@ -3018,13 +3145,27 @@
         addItem.addEventListener("click", () => openRecorderModal());
         storiesStrip.appendChild(addItem);
 
+        const followedSet = new Set(state.creators.filter(c => c.followed).map(c => c.handle));
+        const seenHandles = new Set();
         CITIES.forEach(city => {
-          const item = document.createElement("button");
-          item.type = "button"; item.className = "story-item";
-          const isLocked = city.id === state.lockedCityId;
-          item.innerHTML = `<div class="story-ring ${isLocked ? "locked-ring" : ""}"><div class="story-avatar">${city.code}</div></div><span class="story-label">${city.name}</span>`;
-          item.addEventListener("click", () => flyToCity(city.id, true, true));
-          storiesStrip.appendChild(item);
+          city.posts.forEach((post, pIdx) => {
+            const isMine = post.handle === state.profile.handle;
+            const isFollowed = followedSet.has(post.handle);
+            if (!isMine && !isFollowed) return;
+            if (seenHandles.has(post.handle)) return;
+            seenHandles.add(post.handle);
+
+            const item = document.createElement("button");
+            item.type = "button"; item.className = "story-item";
+            const initials = post.handle.replace("@", "").slice(0, 3).toUpperCase();
+            item.innerHTML = `<div class="story-ring"><div class="story-avatar">${initials}</div></div><span class="story-label">${post.handle}</span>`;
+            item.addEventListener("click", () => {
+              state.postIndexByCity[city.id] = pIdx;
+              flyToCity(city.id, false, true);
+              openLiveModal();
+            });
+            storiesStrip.appendChild(item);
+          });
         });
       }
 
@@ -3680,10 +3821,33 @@
 
 
 
+      document.getElementById("btn-globe-style").addEventListener("click", e => {
+        state.globeStyle = state.globeStyle === "orbit" ? "atlas" : "orbit";
+        e.currentTarget.classList.toggle("active", state.globeStyle === "atlas");
+        e.currentTarget.textContent = state.globeStyle === "atlas" ? "🛰️" : "🗺️"; if (state.viewMode === "2d") render2DMap();
+        paintEarthTexture();
+        showToast(state.globeStyle === "atlas" ? "🌍 Atlas-Ansicht mit Ländernamen" : "🛰️ Sat-Orbit-Ansicht");
+      });
+
+      document.getElementById("btn-globe-scope").addEventListener("click", e => {
+        state.globeScope = state.globeScope === "all" ? "following" : "all";
+        e.currentTarget.classList.toggle("active", state.globeScope === "following");
+        e.currentTarget.textContent = state.globeScope === "following" ? "⭐" : "👥"; if (state.viewMode === "2d") render2DMap();
+        showToast(state.globeScope === "following" ? "⭐ Zeige nur Videos von Gefolgten" : "👥 Zeige Videos aller User");
+      });
+
+      document.getElementById("toggle-arch-autodel").addEventListener("click", e => {
+        state.profile.autoDeleteArchive24h = !state.profile.autoDeleteArchive24h;
+        e.currentTarget.classList.toggle("on", state.profile.autoDeleteArchive24h);
+        e.currentTarget.textContent = state.profile.autoDeleteArchive24h ? "AN" : "AUS";
+        saveAppState();
+        showToast(state.profile.autoDeleteArchive24h ? "⏳ Profil-Archiv wird nach 24h mitgelöscht" : "🔒 Videos bleiben dauerhaft im Profil");
+      });
+
       document.getElementById("btn-theme").addEventListener("click", e => {
         state.theme = state.theme === "dark" ? "light" : "dark";
         document.documentElement.setAttribute("data-theme", state.theme);
-        e.currentTarget.textContent = state.theme === "dark" ? "🌙 Dunkel" : "☀️ Hell";
+        e.currentTarget.textContent = state.theme === "dark" ? "🌙" : "☀️";
         paintEarthTexture();
       });
 
@@ -3708,7 +3872,7 @@
       document.getElementById("nav-globe").addEventListener("click", () => togglePulse(false));
       document.getElementById("nav-pulse").addEventListener("click", () => togglePulse(true));
       document.getElementById("nav-post").addEventListener("click", openRecorderModal);
-      document.getElementById("nav-activity").addEventListener("click", () => { document.getElementById("btn-activity").click(); });
+      document.getElementById("nav-activity").addEventListener("click", () => { openActivityModal(); });
       document.getElementById("nav-profile").addEventListener("click", () => { renderProfileArchive(); openModal("modal-profile"); });
 
       document.getElementById("btn-toggle-edit-prof").addEventListener("click", () => {
@@ -3868,7 +4032,7 @@
       });
 
       // Activity & Network Modals
-      document.getElementById("btn-activity").addEventListener("click", () => {
+      function openActivityModal() {
         const list = document.getElementById("activity-list");
         const followedHandles = new Set(state.creators.filter(c => c.followed).map(c => c.handle));
         const liveUpdates = [];
@@ -3888,7 +4052,7 @@
             </div>`).join("");
         }
         openModal("modal-activity");
-      });
+      }
 
       function openNetworkModal(title) {
         document.getElementById("network-modal-title").textContent = title;
@@ -4006,10 +4170,18 @@
           });
         }
 
+        const followedSet = new Set(state.creators.filter(c => c.followed).map(c => c.handle));
         CITIES.forEach(city => {
           const el = pinEls.get(city.id);
           const prevCard = previewEls.get(city.id);
           if (!el || !prevCard) return;
+
+          const visiblePosts = state.globeScope === "following"
+            ? city.posts.filter(p => followedSet.has(p.handle) || p.handle === state.profile.handle)
+            : city.posts;
+          if (state.globeScope === "following" && visiblePosts.length === 0) {
+            el.style.display = "none"; prevCard.style.display = "none"; return;
+          }
 
           if (clusteredCityIds.has(city.id)) {
             el.style.display = "none";
@@ -4050,7 +4222,7 @@
 
         previewCandidates.sort((a, b) => a.score - b.score);
         const placedBoxes = [];
-        previewCandidates.forEach(({ city, sx, sy, isLocked }) => {
+        previewCandidates.slice(0, 4).forEach(({ city, sx, sy, isLocked }) => {
           const prevCard = previewEls.get(city.id);
           const box = { left: sx - 66, right: sx + 66, top: sy - 135, bottom: sy - 8 };
           if (placedBoxes.some(b => !(box.right < b.left || box.left > b.right || box.bottom < b.top || box.top > b.bottom))) {
@@ -4285,6 +4457,163 @@
         renderProfileArchive();
         showToast(`✓ Angemeldet als ${state.profile.handle}`);
       });
+
+      // 2D-Kartenansicht (D3 Mercator + Zoom/Pan + Video-Pins) & Land/Stadt-Auswahl
+      let map2dZoomBehavior = null;
+      function render2DMap(focusFeatureOrCity) {
+        const stage2d = document.getElementById("map-2d-stage");
+        const svgEl = document.getElementById("map-2d-svg");
+        if (!stage2d.classList.contains("active") || typeof d3 === "undefined") return;
+
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const svg = d3.select(svgEl).attr("viewBox", `0 0 ${w} ${h}`);
+        svg.selectAll("*").remove();
+
+        const isLight = state.theme === "light" || state.globeStyle === "atlas";
+        stage2d.style.background = isLight ? "#dbeafe" : "#050a14";
+
+        const g = svg.append("g");
+        const projection = d3.geoMercator().scale(w / 6.2).translate([w / 2, h / 1.8]);
+        const path = d3.geoPath(projection);
+
+        if (state.worldTopo && typeof topojson !== "undefined") {
+          const countries = topojson.feature(state.worldTopo, state.worldTopo.objects.countries);
+          g.selectAll("path.country2d")
+            .data(countries.features)
+            .enter()
+            .append("path")
+            .attr("class", "country2d")
+            .attr("d", path)
+            .attr("fill", isLight ? "#dcfce7" : "#0f1d32")
+            .attr("stroke", isLight ? "#0284c7" : "rgba(56, 189, 248, 0.4)")
+            .attr("stroke-width", 0.7);
+
+          g.selectAll("text.label2d")
+            .data(countries.features.filter(f => f.properties && f.properties.name && path.area(f) > 80))
+            .enter()
+            .append("text")
+            .attr("class", "label2d")
+            .attr("transform", d => {
+              const c = path.centroid(d);
+              return Number.isNaN(c[0]) ? "translate(-999,-999)" : `translate(${c[0]},${c[1]})`;
+            })
+            .attr("text-anchor", "middle")
+            .attr("font-size", 9)
+            .attr("font-weight", 700)
+            .attr("fill", isLight ? "#0f172a" : "#94a3b8")
+            .text(d => d.properties.name);
+        }
+
+        // Render active Video Pins on 2D map
+        const followedSet = new Set(state.creators.filter(c => c.followed).map(c => c.handle));
+        CITIES.forEach(city => {
+          const posts = state.globeScope === "following"
+            ? city.posts.filter(p => followedSet.has(p.handle) || p.handle === state.profile.handle)
+            : city.posts;
+          if (posts.length === 0) return;
+          const pt = projection([city.lng, city.lat]);
+          if (!pt) return;
+          const pinG = g.append("g")
+            .attr("transform", `translate(${pt[0]}, ${pt[1]})`)
+            .style("cursor", "pointer")
+            .on("click", () => {
+              state.lockedCityId = city.id;
+              openLiveModal();
+            });
+          pinG.append("circle").attr("r", 7).attr("fill", "#00ba7c").attr("stroke", "#ffffff").attr("stroke-width", 1.8);
+          pinG.append("text").attr("y", -11).attr("text-anchor", "middle").attr("font-size", 10).attr("font-weight", 800)
+            .attr("fill", isLight ? "#0f172a" : "#f8fafc")
+            .text(`${city.name} (${posts.length > 1 ? posts.length + "+" : posts.length})`);
+        });
+
+        map2dZoomBehavior = d3.zoom().scaleExtent([1, 18]).on("zoom", ev => {
+          g.attr("transform", ev.transform);
+          g.selectAll("text.label2d").attr("font-size", Math.max(2.5, 9 / Math.sqrt(ev.transform.k)));
+        });
+        svg.call(map2dZoomBehavior);
+
+        if (focusFeatureOrCity) {
+          let tx = w / 2, ty = h / 2, k = 4.5;
+          if (focusFeatureOrCity.type === "Feature") {
+            const b = path.bounds(focusFeatureOrCity);
+            const dx = b[1][0] - b[0][0], dy = b[1][1] - b[0][1];
+            const cx = (b[0][0] + b[1][0]) / 2, cy = (b[0][1] + b[1][1]) / 2;
+            k = Math.max(1.5, Math.min(12, 0.7 / Math.max(dx / w, dy / h)));
+            tx = cx; ty = cy;
+          } else if (typeof focusFeatureOrCity.lat === "number") {
+            const pt = projection([focusFeatureOrCity.lng, focusFeatureOrCity.lat]);
+            if (pt) { tx = pt[0]; ty = pt[1]; k = 7; }
+          }
+          svg.transition().duration(650).call(
+            map2dZoomBehavior.transform,
+            d3.zoomIdentity.translate(w / 2, h / 2).scale(k).translate(-tx, -ty)
+          );
+        }
+      }
+
+      function setViewMode(mode, focusObj = null, label = "2D-Kartenansicht") {
+        state.viewMode = mode;
+        const is2d = mode === "2d";
+        document.getElementById("map-2d-stage").classList.toggle("active", is2d);
+        document.getElementById("map2d-badge").classList.toggle("active", is2d);
+        document.getElementById("map2d-label").textContent = label;
+        document.getElementById("btn-toggle-2d").classList.toggle("active", is2d);
+        document.getElementById("btn-toggle-2d").textContent = is2d ? "3D" : "2D";
+        document.getElementById("pins-layer").style.display = is2d ? "none" : "block";
+        document.getElementById("zoom-pill").style.display = is2d ? "none" : "inline-flex";
+        if (is2d) render2DMap(focusObj);
+      }
+
+      document.getElementById("btn-toggle-2d").addEventListener("click", () => {
+        setViewMode(state.viewMode === "3d" ? "2d" : "3d");
+      });
+      document.getElementById("btn-back-3d").addEventListener("click", () => setViewMode("3d"));
+
+      function renderPlacePicker(query = "") {
+        const listEl = document.getElementById("place-list");
+        listEl.innerHTML = "";
+        const q = query.trim().toLowerCase();
+
+        // Active Cities first
+        CITIES.filter(c => !q || c.name.toLowerCase().includes(q) || c.country.toLowerCase().includes(q)).forEach(city => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "country-pick-item";
+          btn.innerHTML = `<span>📍 ${city.name}, ${city.country}</span><span style="color:var(--live-green);font-size:11px;">${city.posts.length} Videos · 2D</span>`;
+          btn.addEventListener("click", () => {
+            closeModal("modal-place");
+            setViewMode("2d", city, `2D · ${city.name}`);
+          });
+          listEl.appendChild(btn);
+        });
+
+        // All World Countries from TopoJSON
+        if (state.worldTopo && typeof topojson !== "undefined") {
+          const features = topojson.feature(state.worldTopo, state.worldTopo.objects.countries).features;
+          features
+            .filter(f => f.properties && f.properties.name && (!q || f.properties.name.toLowerCase().includes(q)))
+            .sort((a, b) => a.properties.name.localeCompare(b.properties.name))
+            .slice(0, 45)
+            .forEach(f => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "country-pick-item";
+              btn.innerHTML = `<span>🗺️ ${f.properties.name}</span><span style="color:var(--hud-cyan);font-size:11px;">2D-Ansicht ›</span>`;
+              btn.addEventListener("click", () => {
+                closeModal("modal-place");
+                setViewMode("2d", f, `2D · ${f.properties.name}`);
+              });
+              listEl.appendChild(btn);
+            });
+        }
+      }
+
+      document.getElementById("btn-pick-place").addEventListener("click", () => {
+        renderPlacePicker("");
+        openModal("modal-place");
+      });
+      document.getElementById("place-search-input").addEventListener("input", e => renderPlacePicker(e.target.value));
 
       // Shopify-Style Left Menu Drawer & Creator Tiers
       function renderShopifyMenuTiers() {

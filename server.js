@@ -253,8 +253,11 @@ app.get("/api/globe/videos", (req, res) => {
   pruneExpiredPublicVideos();
   const db = loadDb();
   const now = Date.now();
-  const active = db.videos.filter(v => v.isPublic && v.expiresAt > now && v.videoUrl);
-  res.json({ count: active.length, videos: active });
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || "50", 10)));
+  const offset = Math.max(0, parseInt(req.query.offset || "0", 10));
+  const allActive = db.videos.filter(v => v.isPublic && v.expiresAt > now && v.videoUrl);
+  const paged = allActive.slice(offset, offset + limit);
+  res.json({ totalCount: allActive.length, count: paged.length, videos: paged });
 });
 
 app.get("/api/pulse/top-views", (req, res) => {
